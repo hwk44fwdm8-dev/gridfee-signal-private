@@ -7,7 +7,8 @@
 # and four 110 kV systems of more than 100 MW each (Bundesnetzagentur, as quoted in
 # Schleswig-Holsteinischer Landtag, Umdruck 19/5690 and 19/5696; Beschluss BK6-14-130).
 # Since 2004 the cable's 600 MW rely on the 110 kV grid of Schleswig-Holstein Netz.
-# ASSUMPTIONS: 100 MW per system; the path starts at the 380 kV bus of Siems (where
+# ASSUMPTIONS: 100 MW per system, a lower bound (the source says more than 100 MW
+# each, so the path's real limit is higher); the path starts at the 380 kV bus of Siems (where
 # the 110 kV grid is fed from is not published); the 0.7 margin as on every branch;
 # and the susceptance, which scripts/add_distribution_paths.py sets so that the path
 # and the branches of parallel_to share a flow in proportion to their limits.
