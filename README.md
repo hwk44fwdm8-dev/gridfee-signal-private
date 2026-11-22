@@ -187,6 +187,12 @@ unserved load are not in the fee signal, so the line figures leave them out as w
 The tables behind the figures are functions of `gridfee.plots` that need only pandas.
 The figures inherit every assumption of the run they show.
 
+`gridfee backcast --method two-run` is a second method next to this single run: a market
+run with Germany as one price zone, then a grid run that moves plants at least cost
+until no line is overloaded. It writes the modelled redispatch per hour, generator and
+zone (`redispatch_*.csv`) and the fee signal of the grid run; its assumptions are in
+[docs/METHODOLOGY.md](docs/METHODOLOGY.md#two-run-method-market-run-then-grid-run-gridfee-backcast---method-two-run).
+
 A **positive** signal means that feeding in at the zone adds to congestion and taking
 power out (charging a battery) relieves it; **negative** is the reverse. Method, sign
 convention, what is observed and what is assumed: [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
