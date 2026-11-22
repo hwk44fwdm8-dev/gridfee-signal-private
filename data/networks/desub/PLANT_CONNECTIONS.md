@@ -22,8 +22,11 @@ not Kusenhorst. These are connection corrections, not changes to branch limits.
 Existing offshore farm-to-landing assignments are retained, including the
 documented Global Tech I / BorWin3 assumption in `offshore_connections.csv`.
 
-Population and sector-demand placement are unchanged. There is no size-based
-fallback, Neurath exception, transformer-rating change or margin change.
+Population and sector-demand placement follow the base branch's equal split over
+connected voltage levels; reviewed plant terminals do not alter that allocation.
+The base branch's corrected Neurath substation assignments are retained. There is
+no size-based fallback, additional Neurath exception, transformer-rating change
+or margin change.
 Within each technology, allocation conserves the supplied substation capacity
 total, including its 0.001 MW rounding precision.
 
