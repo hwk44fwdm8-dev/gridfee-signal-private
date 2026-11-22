@@ -266,7 +266,8 @@ def main() -> None:
         "--circuit-share",
         type=float,
         default=0.0,
-        help="A substation's mean load is at most this share of its circuits' limits; 0: no limit.",
+        help="A substation's mean load is at most this share of its circuits' limits; 0: no "
+        "limit. ASSUMPTION: the share is a choice, not a sourced figure (0.5 was tested).",
     )
     parser.add_argument(
         "--tables", type=Path, default=ROOT / "data" / "demand" / "profile_tables.csv"

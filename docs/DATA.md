@@ -362,7 +362,9 @@ python scripts/build_sector_demand.py
   the least further; a listed plant is not divided. Without it Bayer has 176 MW on
   average against 166 MW of circuits and Regensburg 220 against 215. With a share of
   0.5 load moves at about 30 substations (Bayer 83 MW, Regensburg 105 MW); the 2023
-  check is in the pull request that added the option.
+  check is in the pull request that added the option. ASSUMPTION: the share is a
+  choice, not a sourced figure; 0.5 leaves room for the peak over the mean and for
+  flows passing through.
 - **Check against eGon2035** (electricity load per 110 kV bus, read from the Open Energy
   Platform, not included here: no licence stated there). With its loads given to the
   substations by the same rule, shares per substation correlate at 0.77 with the
