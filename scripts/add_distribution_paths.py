@@ -66,7 +66,7 @@ def main() -> None:
     lines = pd.read_csv(target, dtype={"line_id": str})
     paths = pd.read_csv(args.paths, comment="#")
     # checked before lines.csv is written: a path that is in the file is not added again
-    zones = set(pd.read_csv(args.network / "zones.csv")["zone_id"])
+    zones = set(pd.read_csv(args.network / "zones.csv", comment="#")["zone_id"])
     unknown = sorted((set(paths["from_zone"]) | set(paths["to_zone"])) - zones)
     if unknown:
         raise SystemExit(
