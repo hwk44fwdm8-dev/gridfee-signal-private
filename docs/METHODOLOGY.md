@@ -43,6 +43,7 @@ Outputs: `fee_signal` and `fee_signal_class` (hours x zones, CSV or Parquet) and
 | Input of the OPF | Source | Status |
 | --- | --- | --- |
 | Demand per zone | SMARD load per TSO zone x population share | Eurostat population with `--population-shares data/shares/population_shares.csv`, else placeholders |
+| Demand per substation (substation network) | SMARD load per TSO zone, split hour by hour by annual use per sector x sector profile | DemandRegio 2017 with `--sector-demand`; in place of the population share |
 | Wind and solar per zone, cost 0, can be curtailed | SMARD per TSO zone x capacity share | MaStR capacity with `--capacity-shares data/shares/capacity_shares.csv`, else placeholders |
 | Exchange with each neighbour | SMARD physical net export, summed over TSO zones: a load at the boundary zone when exporting, a free feed-in that can be curtailed when importing | observed; cut to the line capacity where it exceeds it |
 | All other generation | one "residual" generator per zone, same marginal cost everywhere; capacity = zone share x the year's highest national generation other than wind and solar (SMARD) | MaStR capacity with `--residual-shares data/shares/residual_shares.csv`, else a placeholder (share of demand) |
@@ -298,6 +299,13 @@ puts the western bottleneck further south than the redispatch pattern suggests
 inference, not a published fact). The
 check cannot confirm the four lines themselves: redispatch is not published per line.
 
+**By plant location.** The plants named in the export are located on the substations
+of the substation-level network (`data/redispatch/plants_2023.csv`, docs/DATA.md):
+95 % of the year's current-driven redispatch energy has a substation and with it a
+NUTS2 region and a reporting zone. `gridfee.validation.hourly_redispatch_by_location`
+sums raised and lowered feed-in per hour at either level. The comparison of direction
+above is still per TSO zone; it can be made per substation or reporting zone once a
+backcast on the substation-level network exists.
 
 ## 2023 with published limits on the four priced lines
 

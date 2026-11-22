@@ -63,6 +63,30 @@ named).
 and from the substation positions of `data/networks/desub/substations.csv`, which are
 OpenStreetMap's (© OpenStreetMap contributors, ODbL 1.0).
 
+## `data/networks/desub/sector_demand.csv` and `data/demand/` (CC BY-NC 4.0 in part)
+
+`sector_demand.csv` is derived from two DemandRegio tables served by FfE's open data API
+(https://opendata.ffe.de): "Stromverbrauch je Sektor und Gemeinde" (© FfE 2020,
+CC BY 4.0) and "Stromverbrauch (Verbrauch, Netzbezug, Eigenerzeugung) in der Industrie
+je LK und WZ" (© FfE 2019, © Statistisches Bundesamt (Destatis), 2008-2017, © Statistik
+der Bundesagentur für Arbeit, **CC BY-NC 4.0**). Because of the second table
+**`sector_demand.csv` may not be used commercially**; it is the only file in this
+repository with that restriction. Changes: industry reduced to its grid draw, split by
+shift class, spread over population cells and summed per substation. It also uses
+`population_1km.csv.gz`, the substation positions (both as above) and municipal
+boundaries VG250 (© GeoBasis-DE / BKG, dl-de/by-2-0; no boundary data is included).
+
+The large industrial plants in `sector_demand.csv` are placed with "D5.1 Industry Dataset
+With Demand Data" of the sEEnergies project (Fraunhofer ISI, Utrecht University, Halmstad
+University, CC BY 4.0, https://s-eenergies-open-data-euf.hub.arcgis.com); the list itself
+is not included.
+
+`data/demand/profile_tables.csv` is derived from the DemandRegio load curves "Lastgang
+(SLP H0)" and "Lastgang (SLP G0)" (© FfE, CC BY 4.0): averaged per season, day type and
+hour. The shift class per industry branch in `src/gridfee/injections/demand.py` is taken
+from the DemandRegio disaggregator (https://github.com/DemandRegioTeam/disaggregator,
+GPL-3.0); its code is not used.
+
 ## `data/costs/`
 
 `generation_costs_2023.csv` holds 14 values (efficiencies, CO2 intensities, variable
@@ -84,6 +108,27 @@ Conventional power plants. Version 2020-10-01.
 https://doi.org/10.25832/conventional_power_plants/2020-10-01 (primary data: BNetzA
 Kraftwerksliste, Umweltbundesamt, and efficiencies researched by OPSD). The data package
 asks for this attribution and states no licence.
+
+## `data/redispatch/`
+
+`plants_2023.csv` lists the plant names of the 2023 redispatch export of
+netztransparenz.de (the four German TSOs; the site reserves the copyright, the export
+itself is not included) and, for each, the BNetzA numbers of the matching entries of
+the Open Power System Data package above and the substation derived from them. It
+holds no measures, energies or plant positions.
+
+## `data/plants/` and `data/networks/desub/` plant files
+
+`plants_2023.csv`, `plant_substations.csv` and `capacity_by_substation.csv` are derived
+from the Marktstammdatenregister (© Bundesnetzagentur, Datenlizenz Deutschland –
+Namensnennung – Version 2.0), full export of 1 October 2026. The plants with
+`location_basis` `plant_list` were placed with positions from: Open Power System Data.
+2020. Data Package Conventional power plants. Version 2020-10-01.
+https://doi.org/10.25832/conventional_power_plants/2020-10-01 (primary data: BNetzA
+Kraftwerksliste, Umweltbundesamt, and research by OPSD). The data package asks for this
+attribution and states no licence, so those positions are not in this repository:
+`plants_2023.csv` leaves `lat`/`lon` empty for these plants, and only the substation
+each was placed on and the totals per substation are kept.
 
 ## `data/weather/` (also `data/weather/de38/`)
 

@@ -25,6 +25,11 @@ from gridfee.backcast import (
 from gridfee.data import smard, smard_units
 from gridfee.flows import OPFError, OPFResult, run_dc_opf
 from gridfee.injections import build_historical_injections, check_energy_balance, read_shares
+from gridfee.injections.demand import (
+    load_profile_tables,
+    read_sector_demand,
+    sector_demand_split,
+)
 from gridfee.injections.weather import read_capacity_factors
 from gridfee.network import NetworkConfigError, ZoneNetwork, load_network, load_zones
 from gridfee.plots import PlotError, read_results
@@ -40,13 +45,19 @@ from gridfee.validation import (
     ValidationError,
     compare_with_redispatch,
     hourly_redispatch,
+    plant_locations,
+    read_plant_table,
     read_redispatch,
+    redispatch_coverage,
+    render_coverage,
     render_redispatch_report,
     validate_backcast,
     write_report,
 )
 
 DE22 = Path("data/networks/de22")
+REDISPATCH_PLANTS = Path("data/redispatch/plants_2023.csv")
+SUBSTATIONS = Path("data/networks/desub/substations.csv")
 # Signals smaller than this are solver noise, not congestion.
 DEFAULT_THRESHOLD = 1e-6
 
@@ -196,6 +207,15 @@ def injections(
     population_shares: Path | None = typer.Option(
         None, help="CSV zone_id,share (share of the TSO zone's load). Default: placeholders."
     ),
+    sector_demand: Path | None = typer.Option(
+        None,
+        help="CSV zone_id,households,cts,industry[,industry_<shift class>]: annual MWh. Replaces "
+        "--population-shares and gives every zone the hourly shape of its sectors.",
+    ),
+    demand_profiles: Path = typer.Option(
+        Path("data/demand/profile_tables.csv"),
+        help="Hourly profiles of households and commerce, used with --sector-demand.",
+    ),
     capacity_shares: Path | None = typer.Option(
         None, help="CSV technology,zone_id,share. Default: placeholders."
     ),
@@ -214,15 +234,19 @@ def injections(
         tso_res = {
             tech: smard.read_table(data, f"{tech}_tso", year) for tech in smard.TSO_RES_FILTERS
         }
+        demand_shares, demand_factors = _demand_split(
+            zone_list, tso_load, population_shares, sector_demand, demand_profiles
+        )
         result = build_historical_injections(
             zone_list,
             tso_load,
             tso_res,
-            None if population_shares is None else read_shares(population_shares),
+            demand_shares,
             None if capacity_shares is None else read_shares(capacity_shares, "technology"),
             capacity_factors=None
             if capacity_factors is None
             else read_capacity_factors(capacity_factors),
+            demand_factors=demand_factors,
         )
         balance = check_energy_balance(zone_list, result, tso_load, tso_res)
     except (NetworkConfigError, smard.SmardError, OSError, ValueError) as err:
@@ -377,6 +401,34 @@ def redispatch(
     )
 
 
+@app.command("redispatch-plants")
+def redispatch_plants(
+    measures: Path = typer.Option(
+        ...,
+        "--redispatch",
+        help="CSV export of netztransparenz.de's redispatch page (docs/DATA.md).",
+    ),
+    plants: Path = typer.Option(
+        REDISPATCH_PLANTS, help="Table of the plants named in the export and their substation."
+    ),
+    substations: Path = typer.Option(SUBSTATIONS, help="Substation list of the network."),
+    all_reasons: bool = typer.Option(
+        False, "--all-reasons", help="Count all measures, not only current-driven redispatch."
+    ),
+) -> None:
+    """Share of the published redispatch whose plants are located on a substation."""
+    try:
+        table = read_plant_table(plants)
+        plant_locations(table, pd.read_csv(substations, comment="#"))
+        coverage = redispatch_coverage(
+            read_redispatch(measures), table, **({"reason": None} if all_reasons else {})
+        )
+    except (ValidationError, OSError, ValueError) as err:
+        typer.secho(f"Error: {err}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from err
+    typer.echo(render_coverage(coverage))
+
+
 @app.command()
 def plot(
     results: Path = typer.Option(
@@ -432,6 +484,15 @@ def backcast(
     population_shares: Path | None = typer.Option(
         None, help="CSV zone_id,share (share of the TSO zone's load). Default: placeholders."
     ),
+    sector_demand: Path | None = typer.Option(
+        None,
+        help="CSV zone_id,households,cts,industry[,industry_<shift class>]: annual MWh. Replaces "
+        "--population-shares and gives every zone the hourly shape of its sectors.",
+    ),
+    demand_profiles: Path = typer.Option(
+        Path("data/demand/profile_tables.csv"),
+        help="Hourly profiles of households and commerce, used with --sector-demand.",
+    ),
     capacity_shares: Path | None = typer.Option(
         None, help="CSV technology,zone_id,share. Default: placeholders."
     ),
@@ -477,8 +538,10 @@ def backcast(
     ),
     plant_window: str = typer.Option(
         "day",
-        help="With --plant-efficiency: 'day' or 'week'. A fuel's highest observed national "
-        "output of the day or week is its available capacity, its lowest runs at no cost.",
+        help="With --plant-efficiency: 'day', 'week' or 'year'. A fuel's highest observed "
+        "national output of the day, week or year is its available capacity, its lowest runs "
+        "at no cost. 'year' leaves plants that did not run in an hour free to replace others "
+        "behind a full line, as redispatch does.",
     ),
     borders_by_tso: bool = typer.Option(
         False,
@@ -541,15 +604,19 @@ def backcast(
         tso_res = {
             tech: smard.read_table(data, f"{tech}_tso", year) for tech in smard.TSO_RES_FILTERS
         }
+        demand_shares, demand_factors = _demand_split(
+            internal, tso_load, population_shares, sector_demand, demand_profiles
+        )
         zonal = build_historical_injections(
             internal,
             tso_load,
             tso_res,
-            None if population_shares is None else read_shares(population_shares),
+            demand_shares,
             None if capacity_shares is None else read_shares(capacity_shares, "technology"),
             capacity_factors=None
             if capacity_factors is None
             else read_capacity_factors(capacity_factors),
+            demand_factors=demand_factors,
         )
         if plant_efficiency is not None and generation_costs is None:
             raise BackcastError("--plant-efficiency needs --generation-costs")
@@ -645,6 +712,14 @@ def backcast(
                 f"with the capacity factors in {capacity_factors.name}, built from weather data "
                 "with a generic power curve (an ASSUMPTION, docs/DATA.md)."
             )
+        if sector_demand is not None:
+            notes.append(
+                "Load is split over the zones of each TSO zone hour by hour by the annual use "
+                f"of households, commerce and industry at each zone ({sector_demand.name}, "
+                "from DemandRegio) and an hourly profile per sector: standard load profiles "
+                "for households and commerce, working hours by branch for industry. Inside "
+                "a municipality use follows population (ASSUMPTION, docs/DATA.md)."
+            )
         if generation_shares is not None:
             notes.append(
                 "Generation other than wind and solar is modelled per fuel and placed by each "
@@ -737,6 +812,24 @@ def backcast(
     for note in notes[1:]:
         typer.secho(note, fg=typer.colors.YELLOW, err=True)
     _finish_validation(*report)
+
+
+def _demand_split(
+    zones: list,
+    tso_load: pd.DataFrame,
+    population_shares: Path | None,
+    sector_demand: Path | None,
+    demand_profiles: Path,
+) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
+    """Demand shares and hourly factors: by sector if given, else by population."""
+    if sector_demand is None:
+        return (None if population_shares is None else read_shares(population_shares)), None
+    if population_shares is not None:
+        raise ValueError("give --sector-demand or --population-shares, not both")
+    tso_of = {z.zone_id: z.tso_zone for z in zones if z.tso_zone is not None}
+    return sector_demand_split(
+        tso_of, tso_load, read_sector_demand(sector_demand), load_profile_tables(demand_profiles)
+    )
 
 
 def _write_opf(result: OPFResult, out: Path) -> None:
