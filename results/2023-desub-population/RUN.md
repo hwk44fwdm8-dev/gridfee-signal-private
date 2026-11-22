@@ -14,12 +14,32 @@ run in 30 pieces of 292 consecutive hours and concatenated. The four hours
 - **Filed:** 2026-11-22, from the files passed between sessions before the
   repository was split.
 
-Files over 50 MB are gzip-compressed. `dispatch_mw.csv.gz` exceeds GitHub's file
-limit and is stored in parts:
+## Using the files
+
+`gridfee plot`, `redispatch`, `validate` and the viewer read plain `.csv`. Files over
+50 MB are gzip-compressed here, and `dispatch_mw.csv.gz` exceeds GitHub's file limit
+and is stored in parts. Restore everything from this directory with:
 
 ```bash
-cat dispatch_mw.csv.gz.part-* | gunzip > dispatch_mw.csv
+cat dispatch_mw.csv.gz.part-* > dispatch_mw.csv.gz
+gunzip -k *.csv.gz inputs/shares/*.csv.gz
 ```
+
+`inputs/network/zones.csv` is the network handed to the run. The run used
+`--borders-by-tso`, which splits the borders CZ, FR and NL by TSO, so the output
+columns include `CZ/50Hertz`, `CZ/TenneT`, `FR/Amprion`, `FR/TransnetBW`,
+`NL/Amprion` and `NL/TenneT`, which are not rows of `zones.csv`. A tool that matches
+output columns against `zones.csv` (the viewer, the unserved-load map) rejects or
+drops these six columns; sum them into `CZ`, `FR` and `NL` first.
+
+## Rerunning
+
+`run_piece.sh` and `backcast_command.txt` are the record of how the run was made,
+with the paths of the machine it ran on (`/home/ubuntu/work/desub/...`); they do not
+run from a checkout as they are. To rerun, point `--network` and the share options
+at `inputs/` (after `gunzip`), choose an `--out`, and pass an `--hours` file per
+piece: the hour lists were not kept; they were 30 files of 292 consecutive hours of
+2023 in order, without the four skipped hours.
 
 Private: built on JAO's Core Static Grid Model. No file, figure or number from this
 directory goes into the public repository.
