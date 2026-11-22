@@ -1,0 +1,35 @@
+WARNING DK2: observed flow above the line capacity of 600 MW in 6620 hours (up to 2994 MW); cut to the capacity
+WARNING LU: observed flow above the line capacity of 1376 MW in 706 hours (up to 2254 MW); cut to the capacity
+WARNING NO2: observed flow above the line capacity of 1400 MW in 5623 hours (up to 2800 MW); cut to the capacity
+WARNING SE4: observed flow above the line capacity of 600 MW in 7838 hours (up to 1315 MW); cut to the capacity
+WARNING NL/TenneT: observed flow above the line capacity of 1401 MW in 4163 hours (up to 1840 MW); cut to the capacity
+WARNING AT@220: observed flow above the line capacity of 3504 MW in 3211 hours (up to 3953 MW); cut to the capacity
+WARNING AT@380: observed flow above the line capacity of 3144 MW in 3211 hours (up to 3547 MW); cut to the capacity
+WARNING FR/Amprion@220: observed flow above the line capacity of 197 MW in 6068 hours (up to 231 MW); cut to the capacity
+WARNING FR/Amprion@380: observed flow above the line capacity of 2506 MW in 6068 hours (up to 2930 MW); cut to the capacity
+WARNING FR/TransnetBW@220: observed flow above the line capacity of 293 MW in 5999 hours (up to 327 MW); cut to the capacity
+WARNING FR/TransnetBW@380: observed flow above the line capacity of 1179 MW in 5999 hours (up to 1313 MW); cut to the capacity
+/home/ubuntu/repos/gridfee-signal-private-2030-v3/.venv/lib/python3.12/site-packages/pypsa/network/io.py:2079: FutureWarning: pandas infers the `str` dtype for string data since its version 3.0. PyPSA still converts it back to numpy object dtype on import, but will keep it from PyPSA 2.0 on. Set `pypsa.options.api.legacy_string_dtype` explicitly to suppress this warning.
+  new_static = _coerce_string_dtypes(new_static)
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Solved 291 hours on 520 zones and 977 lines. Hours with congestion: 291 between German zones, 291 on lines to neighbours. Hours with a fee signal other than neutral in any zone: 135 of 135 in the signal. Results in /home/ubuntu/work/desub2030/run-v3-e285f93/piece18/
+The lines are those of /home/ubuntu/work/desub2030/run-v3-e285f93/network; the header of its lines.csv says where their capacities and susceptances come from and what in them is an ASSUMPTION (docs/NETWORK.md).
+Generation other than wind and solar is modelled per fuel and placed by each zone's share of the fuel's capacity (generation_shares.csv, from MaStR).
+nuclear, lignite, gas, hard_coal are dispatched by plant efficiency class (plant_efficiency.csv, a plant list of 2020) at fuel and CO2 cost divided by efficiency (generation_costs_2030.csv, monthly prices from fuel_prices_2030.csv); all ASSUMPTIONS, docs/DATA.md. Per fuel, the capacity available is its highest observed national output of the year, and its lowest observed output of the year runs at no cost. The observed output therefore bounds the modelled fuel mix; within those bounds the cost decides. Where SMARD's load, generation and cross-border flows do not balance in an hour, the difference is spread over the zones like demand. Not a market model.
+Observed cross-border flows are fixed per TSO zone and neighbour for CZ/50Hertz, CZ/TenneT, FR/Amprion, FR/TransnetBW, NL/Amprion, NL/TenneT: each of these borders carries the flow SMARD reports for it, instead of the model dividing the neighbour's flow over its lines.
+A neighbour's 220 and 380 kV lines do not meet abroad: each voltage level has its own boundary zone, with the part of the observed flow that the capacity of its lines is of the border's (an assumption).
+DK2: the observed flow is above the 600 MW of line capacity in 6620 hours (up to 2,994 MW) and was cut to it (9,428.6 GWh).
+LU: the observed flow is above the 1,376 MW of line capacity in 706 hours (up to 2,254 MW) and was cut to it (153.2 GWh).
+NO2: the observed flow is above the 1,400 MW of line capacity in 5623 hours (up to 2,800 MW) and was cut to it (7,727.4 GWh).
+SE4: the observed flow is above the 600 MW of line capacity in 7838 hours (up to 1,315 MW) and was cut to it (5,467.6 GWh).
+NL/TenneT: the observed flow is above the 1,401 MW of line capacity in 4163 hours (up to 1,840 MW) and was cut to it (1,683.7 GWh).
+AT@220: the observed flow is above the 3,504 MW of line capacity in 3211 hours (up to 3,953 MW) and was cut to it (1,338.6 GWh).
+AT@380: the observed flow is above the 3,144 MW of line capacity in 3211 hours (up to 3,547 MW) and was cut to it (1,201.1 GWh).
+FR/Amprion@220: the observed flow is above the 197 MW of line capacity in 6068 hours (up to 231 MW) and was cut to it (198.4 GWh).
+FR/Amprion@380: the observed flow is above the 2,506 MW of line capacity in 6068 hours (up to 2,930 MW) and was cut to it (2,519.1 GWh).
+FR/TransnetBW@220: the observed flow is above the 293 MW of line capacity in 5999 hours (up to 327 MW) and was cut to it (197.4 GWh).
+FR/TransnetBW@380: the observed flow is above the 1,179 MW of line capacity in 5999 hours (up to 1,313 MW) and was cut to it (793.3 GWh).
+Load was left unserved in 156 hours (593.7 GWh). Their shadow prices reflect the cost of unserved load, not data, so those hours are not part of the fee signal; they are listed in unserved_load_hours.csv.
+Validation: 7 of 13 checks passed; report in /home/ubuntu/work/desub2030/run-v3-e285f93/piece18/validation.md
+Error: validation failed for net export per neighbour (AT), net export per neighbour (DK1), net export per neighbour (DK2), net export per neighbour (LU), net export per neighbour (NO2), net export per neighbour (SE4)
