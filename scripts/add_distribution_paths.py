@@ -64,7 +64,15 @@ def main() -> None:
 
     target = args.network / "lines.csv"
     lines = pd.read_csv(target, dtype={"line_id": str})
-    out = with_distribution_paths(lines, pd.read_csv(args.paths, comment="#"))
+    paths = pd.read_csv(args.paths, comment="#")
+    # checked before lines.csv is written: a path that is in the file is not added again
+    zones = set(pd.read_csv(args.network / "zones.csv")["zone_id"])
+    unknown = sorted((set(paths["from_zone"]) | set(paths["to_zone"])) - zones)
+    if unknown:
+        raise SystemExit(
+            f"{args.paths.name} names zones that {args.network} does not have: {unknown}"
+        )
+    out = with_distribution_paths(lines, paths)
     out.to_csv(target, index=False)
     load_network(args.network)
     print(f"{len(out) - len(lines)} paths added, {len(out)} lines -> {target}")

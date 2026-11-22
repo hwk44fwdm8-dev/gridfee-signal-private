@@ -9,6 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import add_distribution_paths  # noqa: E402
 from add_distribution_paths import PATHS, with_distribution_paths  # noqa: E402
 
 LINES = pd.DataFrame(
@@ -74,3 +75,19 @@ def test_the_paths_of_the_substation_network_join_its_buses():
     assert set(paths["from_zone"]) | set(paths["to_zone"]) <= connected
     for path in paths.itertuples():
         assert set(path.parallel_to.split()) <= set(branches["line_id"])
+
+
+def test_a_path_to_an_unknown_zone_leaves_lines_csv_untouched(tmp_path, monkeypatch):
+    LINES.to_csv(tmp_path / "lines.csv", index=False)
+    pd.DataFrame({"zone_id": ["a-380", "a-220", "b-220", "c-220"]}).to_csv(
+        tmp_path / "zones.csv", index=False
+    )
+    PATH.assign(to_zone="nowhere").to_csv(tmp_path / "paths.csv", index=False)
+    before = (tmp_path / "lines.csv").read_text()
+    argv = ["x", "--network", str(tmp_path), "--paths", str(tmp_path / "paths.csv")]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    with pytest.raises(SystemExit, match="nowhere"):
+        add_distribution_paths.main()
+
+    assert (tmp_path / "lines.csv").read_text() == before
