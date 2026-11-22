@@ -12,6 +12,7 @@ extra (geopandas). Method and limits: docs/DATA.md.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import zipfile
@@ -151,12 +152,14 @@ def grid_110kv(source: str) -> pd.DataFrame:
     """
 
     def table(name: str) -> pd.DataFrame:
-        cache = ROOT / "data" / "cache" / f"egon2035_{name}.json"
+        address = source.format(table=OEP_TABLES[name])
+        key = hashlib.sha256(address.encode()).hexdigest()[:12]
+        cache = ROOT / "data" / "cache" / f"egon2035_{name}_{key}.json"
         if not source.startswith(("http://", "https://")):
             return pd.DataFrame(json.loads(fetch(source.format(table=name))))
         if not cache.exists():
             cache.parent.mkdir(parents=True, exist_ok=True)
-            cache.write_bytes(fetch(source.format(table=OEP_TABLES[name])))
+            cache.write_bytes(fetch(address))
         return pd.DataFrame(json.loads(cache.read_bytes()))
 
     def ac(frame: pd.DataFrame) -> pd.DataFrame:
