@@ -353,6 +353,18 @@ python scripts/build_sector_demand.py
   6.4 TWh of chemicals in Ludwigshafen).
 - Everything else follows population inside its municipality: households, commerce and
   the industry no listed plant accounts for (155.6 TWh).
+- **What a substation can supply** can limit the nearest-substation rule
+  (`--circuit-share`, off by default; the shipped file is built without it): a
+  substation's mean load is then at most that share of the limits of its circuits to
+  other substations (after the 0.7 margin, from the network's `lines.csv`;
+  transformers between its own voltage levels do not count). A position above it
+  passes cells on to the next substation of the region with room, those first that go
+  the least further; a listed plant is not divided. Without it Bayer has 176 MW on
+  average against 166 MW of circuits and Regensburg 220 against 215. With a share of
+  0.5 load moves at about 30 substations (Bayer 83 MW, Regensburg 105 MW); the 2023
+  check is in the pull request that added the option. ASSUMPTION: the share is a
+  choice, not a sourced figure; 0.5 leaves room for the peak over the mean and for
+  flows passing through.
 - **Check against eGon2035** (electricity load per 110 kV bus, read from the Open Energy
   Platform, not included here: no licence stated there). With its loads given to the
   substations by the same rule, shares per substation correlate at 0.77 with the

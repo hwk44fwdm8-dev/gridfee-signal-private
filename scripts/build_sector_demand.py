@@ -222,6 +222,23 @@ def write(path: Path, header: list[str], table: pd.DataFrame, **kwargs) -> None:
     print(f"wrote {path}")
 
 
+NETWORK_LINES = ROOT / "results" / "2023-desub-population" / "inputs" / "network" / "lines.csv"
+
+
+def supply_limits(lines: Path, share: float) -> pd.Series:
+    """MWh a year a substation can supply: ``share`` of the limits of its circuits.
+
+    Its circuits are the lines to other substations; transformers between its own
+    voltage levels do not count.
+    """
+    circuits = pd.read_csv(lines, comment="#")
+    ends = circuits[["from_zone", "to_zone"]].apply(lambda bus: bus.str.rsplit("-", n=1).str[0])
+    outward = circuits[ends["from_zone"] != ends["to_zone"]]
+    at = pd.concat([ends.loc[outward.index, "from_zone"], ends.loc[outward.index, "to_zone"]])
+    mw = pd.concat([outward["capacity_mw"], outward["capacity_mw"]]).groupby(at.to_numpy()).sum()
+    return mw * share * 8760.0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--demand", default=SPATIAL, help="URL or path of the municipal demand.")
@@ -243,6 +260,16 @@ def main() -> None:
     )
     parser.add_argument("--out", type=Path, default=DESUB / "sector_demand.csv")
     parser.add_argument(
+        "--network-lines", type=Path, default=NETWORK_LINES, help="lines.csv of the network."
+    )
+    parser.add_argument(
+        "--circuit-share",
+        type=float,
+        default=0.0,
+        help="A substation's mean load is at most this share of its circuits' limits; 0: no "
+        "limit. ASSUMPTION: the share is a choice, not a sourced figure (0.5 was tested).",
+    )
+    parser.add_argument(
         "--tables", type=Path, default=ROOT / "data" / "demand" / "profile_tables.csv"
     )
     args = parser.parse_args()
@@ -262,7 +289,14 @@ def main() -> None:
     print((levels[SECTORS] / 1e6).round(2).to_string())
 
     listed = pd.read_csv(args.substations, comment="#")
-    placed = place_on_substations(spread, listed[listed["kind"] == "substation"], COLUMNS)
+    limits = None
+    if args.circuit_share > 0:
+        limits = supply_limits(args.network_lines, args.circuit_share)
+    placed = place_on_substations(spread, listed[listed["kind"] == "substation"], COLUMNS, limits)
+    if limits is not None:
+        mean = placed.set_index("substation_id")[SECTORS].sum(axis=1)
+        above = mean[mean > limits.reindex(mean.index).fillna(np.inf) * 1.0001]
+        print("above their limit:", ", ".join(above.index) or "none")
     placed[INDUSTRY_COLUMNS] = placed[INDUSTRY_COLUMNS].round(0)
     placed["industry"] = placed[INDUSTRY_COLUMNS].sum(axis=1)
     placed[SECTORS] = placed[SECTORS].round(0)
@@ -293,6 +327,15 @@ def main() -> None:
             "chemicals, non-metallic minerals and metals: per district and branch the",
             "plants' own use, at most the whole branch.",
             "ASSUMPTION: inside a municipality all other use follows population.",
+            *(
+                [
+                    "ASSUMPTION: a substation's mean load is at most "
+                    f"{args.circuit_share:g} of the limits of its",
+                    "circuits; above it, cells go to the next substation of the region.",
+                ]
+                if limits is not None
+                else []
+            ),
             "ASSUMPTION: the municipal table's sector 2 is industry and 3 commerce (its",
             "metadata says the reverse; 2 equals the industry table district by district).",
             f"Per cent of the use placed by municipality, district, state: {by_level}",
