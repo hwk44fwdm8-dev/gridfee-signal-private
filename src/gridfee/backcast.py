@@ -57,6 +57,7 @@ MUST_RUN = "must_run"
 BALANCE = "balance"
 # boundary zone of one neighbour towards one TSO zone: "<neighbour>/<TSO zone>"
 BORDER_SEPARATOR = "/"
+LEVEL_SEPARATOR = "@"
 _WINDOWS = {"day": "D", "week": "W", "year": "Y"}
 SHEDDING_TOLERANCE_MW = 1e-3
 _SHARE_SUM_TOLERANCE = 1e-6
@@ -118,8 +119,8 @@ def generator_id(kind: str, zone_id: str) -> str:
 
 
 def neighbour_of(zone_id: str) -> str:
-    """The neighbour a boundary zone of :func:`split_borders_by_tso` stands for."""
-    return zone_id.split(BORDER_SEPARATOR)[0]
+    """The neighbour a boundary zone of the ``split_borders_by_*`` functions stands for."""
+    return zone_id.split(LEVEL_SEPARATOR)[0].split(BORDER_SEPARATOR)[0]
 
 
 def split_borders_by_tso(network: ZoneNetwork, physical_flows_tso: pd.DataFrame) -> ZoneNetwork:
@@ -184,11 +185,86 @@ def split_borders_by_tso(network: ZoneNetwork, physical_flows_tso: pd.DataFrame)
     return ZoneNetwork(zones=tuple(zones), lines=tuple(lines))
 
 
+def split_borders_by_voltage(network: ZoneNetwork) -> ZoneNetwork:
+    """Give a boundary zone one zone per voltage level of its lines.
+
+    A boundary zone is one point, so its 220 and 380 kV lines would meet abroad
+    without the transformer that lies between them there, and the model would divide
+    the flow over them by their susceptances alone. With one zone per voltage level
+    (``FR/Amprion@220``) each level carries its part of the observed flow instead, see
+    :func:`boundary_net_export`. Line ids do not change. A boundary zone is left as it
+    is if it has lines to other boundary zones, lines of one level only, or a line
+    without ``voltage_kv``.
+    """
+    boundary = set(network.boundary_zone_ids)
+    level_at: dict[str, dict[str, float | None]] = {}
+    keep = set()
+    for line in network.lines:
+        outside = [end for end in (line.from_zone, line.to_zone) if end in boundary]
+        if len(outside) == 2:
+            keep.update(outside)
+        elif outside:
+            level_at.setdefault(outside[0], {})[line.line_id] = line.voltage_kv
+    split = {
+        zone_id: {line_id: f"{level:g}" for line_id, level in lines.items()}
+        for zone_id, lines in level_at.items()
+        if zone_id not in keep and None not in lines.values() and len(set(lines.values())) > 1
+    }
+    if not split:
+        return network
+
+    zones = []
+    for zone in network.zones:
+        for level in sorted(set(split.get(zone.zone_id, {}).values())):
+            zones.append(
+                zone.model_copy(
+                    update={
+                        "zone_id": f"{zone.zone_id}{LEVEL_SEPARATOR}{level}",
+                        "name": f"{zone.name} {level} kV",
+                    }
+                )
+            )
+        if zone.zone_id not in split:
+            zones.append(zone)
+    lines = []
+    for line in network.lines:
+        update = {
+            end: f"{zone_id}{LEVEL_SEPARATOR}{split[zone_id][line.line_id]}"
+            for end in ("from_zone", "to_zone")
+            if (zone_id := getattr(line, end)) in split
+        }
+        lines.append(line.model_copy(update=update) if update else line)
+    return ZoneNetwork(zones=tuple(zones), lines=tuple(lines))
+
+
 def boundary_net_export(network: ZoneNetwork, physical_flows_tso: pd.DataFrame) -> pd.DataFrame:
-    """Observed net export per boundary zone, also for those of :func:`split_borders_by_tso`."""
+    """Observed net export per boundary zone, also for those of the ``split_borders_by_*``.
+
+    The zones of :func:`split_borders_by_voltage` share the flow of the zone they were
+    split from in proportion to the capacity of their lines (ASSUMPTION: the split of
+    a border's flow over its lines is not observed).
+    """
+    capacity: dict[str, float] = {}
+    boundary = set(network.boundary_zone_ids)
+    for line in network.lines:
+        for end in (line.from_zone, line.to_zone):
+            if end in boundary:
+                capacity[end] = capacity.get(end, 0.0) + line.capacity_mw
+    whole = sorted({zone_id.split(LEVEL_SEPARATOR)[0] for zone_id in boundary})
+    exports = _net_export_of(whole, physical_flows_tso)
+    for zone_id in sorted(boundary):
+        parent = zone_id.split(LEVEL_SEPARATOR)[0]
+        if parent == zone_id or parent not in exports:
+            continue
+        total = sum(mw for z, mw in capacity.items() if z.split(LEVEL_SEPARATOR)[0] == parent)
+        exports[zone_id] = exports[parent] * (capacity[zone_id] / total)
+    return exports.drop(columns=[z for z in whole if z not in boundary], errors="ignore")
+
+
+def _net_export_of(boundary_zone_ids: list[str], physical_flows_tso: pd.DataFrame) -> pd.DataFrame:
     exports = neighbour_net_export(physical_flows_tso)
     flows = physical_flows_tso.dropna(axis=1, how="all")
-    for zone_id in network.boundary_zone_ids:
+    for zone_id in boundary_zone_ids:
         if BORDER_SEPARATOR not in zone_id:
             continue
         neighbour, tso = zone_id.split(BORDER_SEPARATOR, 1)
@@ -196,7 +272,7 @@ def boundary_net_export(network: ZoneNetwork, physical_flows_tso: pd.DataFrame) 
         if column in flows:
             exports[zone_id] = flows[column]
     for neighbour in {neighbour_of(z) for z in exports.columns if BORDER_SEPARATOR in z}:
-        zones = [z for z in network.boundary_zone_ids if neighbour_of(z) == neighbour]
+        zones = [z for z in boundary_zone_ids if neighbour_of(z) == neighbour]
         observed = {c for c in flows.columns if c.split("_", 1)[1] == neighbour}
         unplaced = sorted(observed - {"_".join(z.split(BORDER_SEPARATOR)[::-1]) for z in zones})
         if unplaced:

@@ -228,6 +228,14 @@ Static Grid Model (workbook of 1 March 2023). The 22 zones of `de22` are kept on
 report the fee signal (`report_zone` of each substation). Neighbouring countries stay
 one boundary zone each, split by TSO where `--borders-by-tso` is set.
 
+A boundary zone is one point, so a neighbour's 220 and 380 kV lines meet there
+without the transformer that lies between them abroad, and a weak 220 kV tie becomes a
+rigid parallel path of the 380 kV lines beside it: it fills long before the border's
+observed flow fits. `--borders-by-voltage` gives each voltage level of a border its own
+boundary zone (`FR/Amprion@220`), with the part of the observed flow that the capacity
+of its lines is of the border's (ASSUMPTION: the flow per line is not observed). It
+needs the `voltage_kv` column that `derive_desub_network.py` writes to `lines.csv`.
+
 | | Count |
 | --- | --- |
 | Substations (`substations.csv`, kind `substation`) | 373 |

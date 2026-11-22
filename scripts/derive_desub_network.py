@@ -180,9 +180,9 @@ def main() -> None:
     out = branches[branches["connected"]].copy()
     out["susceptance_mw_per_rad"] = out["susceptance_mw_per_rad"].round(1)
     out["capacity_mw"] = out["capacity_mw"].round(1)
-    out[["line_id", "from_zone", "to_zone", "susceptance_mw_per_rad", "capacity_mw"]].to_csv(
-        args.out / "lines.csv", index=False
-    )
+    out["voltage_kv"] = out["voltage_kv"].where(out["voltage_kv"] > 0)  # DC links have none
+    columns = ["line_id", "from_zone", "to_zone", "susceptance_mw_per_rad", "capacity_mw"]
+    out[[*columns, "voltage_kv"]].to_csv(args.out / "lines.csv", index=False)
     network = load_network(args.out)
     print(f"{len(network.zones)} buses, {len(network.lines)} branches")
     print(branches.groupby(["kind", "connected"]).size().to_string())

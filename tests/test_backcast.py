@@ -12,6 +12,7 @@ from typer.testing import CliRunner
 from gridfee.backcast import (
     BackcastError,
     PlantCosts,
+    boundary_net_export,
     build_backcast_inputs,
     neighbour_net_export,
     read_cost_parameters,
@@ -21,6 +22,7 @@ from gridfee.backcast import (
     read_plant_efficiency,
     run_backcast,
     split_borders_by_tso,
+    split_borders_by_voltage,
 )
 from gridfee.cli import app
 from gridfee.data import smard
@@ -618,6 +620,85 @@ def test_borders_by_tso_need_a_line_for_every_observed_border():
 
     with pytest.raises(BackcastError, match="TransnetBW_X"):
         build_backcast_inputs(network, zonal, GENERATION, flows)
+
+
+def _two_levels(weak_kv: float | None = 220) -> ZoneNetwork:
+    """X behind a 380 kV line from S and a weak line from N."""
+    return ZoneNetwork(
+        zones=NETWORK.zones,
+        lines=(
+            NETWORK.lines[0],
+            NETWORK.lines[1].model_copy(update={"capacity_mw": 60.0, "voltage_kv": 380.0}),
+            Line(
+                line_id="N-X",
+                from_zone="N",
+                to_zone="X",
+                susceptance_mw_per_rad=100,
+                capacity_mw=20,
+                voltage_kv=weak_kv,
+            ),
+        ),
+    )
+
+
+def test_borders_by_voltage_give_each_level_its_part_of_the_observed_flow():
+    network = split_borders_by_voltage(_two_levels())
+
+    assert network.boundary_zone_ids == ["X@220", "X@380"]
+    ends = {line.line_id: (line.from_zone, line.to_zone) for line in network.lines}
+    assert ends == {"N-S": ("N", "S"), "S-X": ("S", "X@380"), "N-X": ("N", "X@220")}
+
+    exports = boundary_net_export(network, FLOWS)
+    assert exports["X@220"].tolist() == pytest.approx([0.0, 0.0, -7.5, 20.0])
+    assert exports["X@380"].tolist() == pytest.approx([0.0, 0.0, -22.5, 60.0])
+    assert "X" not in exports
+
+    # h3: 80 MW leave to X, 20 on the weak line and 60 on the other. With one zone for
+    # X the two lines are parallel paths and the weak one fills before the flow fits.
+    zonal = build_historical_injections(network.zones[:2], TSO_LOAD, TSO_RES)
+    inputs = build_backcast_inputs(network, zonal, GENERATION, FLOWS)
+    result = run_backcast(network, inputs, HOURS[[3]], load_shedding_cost=1000.0)
+    flows = result.opf.flows_mw.iloc[0]
+    assert flows["N-X"] == pytest.approx(20.0)
+    assert flows["S-X"] == pytest.approx(60.0)
+
+    checks = check_cross_border(network, result.opf.flows_mw, FLOWS.loc[HOURS[[3]]])
+    per_neighbour = checks[checks["check"] == "net export per neighbour"]
+    assert per_neighbour["item"].tolist() == ["X"]
+    assert per_neighbour["modelled"].iloc[0] == pytest.approx(80.0 / 1e6)
+
+
+def test_borders_by_voltage_leave_other_borders_as_they_are():
+    assert split_borders_by_voltage(NETWORK) is NETWORK  # no voltage levels given
+    one_level = _two_levels(weak_kv=380)
+    assert split_borders_by_voltage(one_level) is one_level
+    unknown = _two_levels(weak_kv=None)
+    assert split_borders_by_voltage(unknown) is unknown
+
+
+def test_borders_by_voltage_split_the_borders_by_tso():
+    lines = [
+        line.model_copy(update={"voltage_kv": 380.0}) if line.line_id != "N-S" else line
+        for line in TWO_BORDERS.lines
+    ]
+    weak = Line(
+        line_id="S-X-220",
+        from_zone="X",
+        to_zone="S",
+        susceptance_mw_per_rad=10,
+        capacity_mw=50,
+        voltage_kv=220,
+    )
+    by_tso = split_borders_by_tso(
+        ZoneNetwork(zones=TWO_BORDERS.zones, lines=(*lines, weak)), TWO_FLOWS
+    )
+    network = split_borders_by_voltage(by_tso)
+
+    assert network.boundary_zone_ids == ["X/Amprion@220", "X/Amprion@380", "X/TenneT"]
+    exports = boundary_net_export(network, TWO_FLOWS)
+    assert exports["X/Amprion@220"].tolist() == pytest.approx([0.0, 0.0, -15.0, 10.0])
+    assert exports["X/Amprion@380"].tolist() == pytest.approx([0.0, 0.0, -15.0, 10.0])
+    assert exports["X/TenneT"].tolist() == [10.0, 0.0, 0.0, -40.0]
 
 
 def test_hours_with_unserved_load_are_not_part_of_the_signal():

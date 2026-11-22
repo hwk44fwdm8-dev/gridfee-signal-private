@@ -10,6 +10,7 @@ import typer
 
 from gridfee.backcast import (
     BORDER_SEPARATOR,
+    LEVEL_SEPARATOR,
     SHEDDING_TOLERANCE_MW,
     BackcastError,
     PlantCosts,
@@ -21,6 +22,7 @@ from gridfee.backcast import (
     read_plant_efficiency,
     run_backcast,
     split_borders_by_tso,
+    split_borders_by_voltage,
 )
 from gridfee.data import smard
 from gridfee.flows import OPFError, OPFResult, run_dc_opf
@@ -465,6 +467,14 @@ def backcast(
         "instead of per neighbour: France, the Netherlands and Czechia, which are reached "
         "from two TSO zones, get one boundary zone per TSO zone.",
     ),
+    borders_by_voltage: bool = typer.Option(
+        False,
+        "--borders-by-voltage",
+        help="Give a neighbour one boundary zone per voltage level of its lines, each "
+        "with its part of the observed flow by line capacity, instead of one point abroad "
+        "where its 220 and 380 kV lines meet without a transformer. Needs voltage_kv in "
+        "lines.csv.",
+    ),
     load_shedding_cost: float = typer.Option(
         1000.0, help="Cost of unserved load in EUR/MWh, which keeps every hour solvable."
     ),
@@ -503,6 +513,8 @@ def backcast(
             network = split_borders_by_tso(
                 network, smard.read_table(data, "physical_flows_tso", year)
             )
+        if borders_by_voltage:
+            network = split_borders_by_voltage(network)
         internal = [zone for zone in network.zones if zone.zone_id in network.internal_zone_ids]
         tso_load = smard.read_table(data, "load_tso", year)
         tso_res = {
@@ -649,12 +661,19 @@ def backcast(
                 "hour, the difference is spread over the zones like demand. Not a market model."
             )
         if borders_by_tso:
-            split = sorted(z for z in network.boundary_zone_ids if BORDER_SEPARATOR in z)
+            whole = {z.split(LEVEL_SEPARATOR)[0] for z in network.boundary_zone_ids}
+            split = sorted(z for z in whole if BORDER_SEPARATOR in z)
             notes.append(
                 "Observed cross-border flows are fixed per TSO zone and neighbour for "
                 + ", ".join(split)
                 + ": each of these borders carries the flow SMARD reports for it, instead of "
                 "the model dividing the neighbour's flow over its lines."
+            )
+        if borders_by_voltage:
+            notes.append(
+                "A neighbour's 220 and 380 kV lines do not meet abroad: each voltage level "
+                "has its own boundary zone, with the part of the observed flow that the "
+                "capacity of its lines is of the border's (an assumption)."
             )
         for row in inputs.clipped_exchange.itertuples():
             notes.append(
