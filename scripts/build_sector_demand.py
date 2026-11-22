@@ -106,7 +106,7 @@ def industry_branches(source: str) -> pd.DataFrame:
     return wide.fillna(0.0).reset_index()
 
 
-def industrial_sites(source: str, towns: gpd.GeoDataFrame, cells: pd.DataFrame) -> pd.DataFrame:
+def industrial_sites(source: str, towns: gpd.GeoDataFrame) -> pd.DataFrame:
     """The German plants of the sEEnergies list: position, district, region, branch, MWh."""
     listed = pd.read_csv(io.BytesIO(fetch(source)), encoding="utf-8-sig")
     listed = listed[(listed["Country"] == "DE") & (listed["ElectricityDemand_TJ_a"] > 0)]
@@ -121,14 +121,14 @@ def industrial_sites(source: str, towns: gpd.GeoDataFrame, cells: pd.DataFrame) 
     )
     if sites["branch"].isna().any():
         raise SystemExit("an industrial site has a sector without a branch")
-    sites["district"] = assign_municipalities(sites, towns)["ags"].str[:5]
-
-    def points(table: pd.DataFrame) -> gpd.GeoDataFrame:
-        at = gpd.points_from_xy(table["lon"], table["lat"], crs=4326)
-        return gpd.GeoDataFrame(table[["nuts2"]] if "nuts2" in table else None, geometry=at)
-
-    near = gpd.sjoin_nearest(points(sites).to_crs(3035), points(cells).to_crs(3035), how="left")
-    return sites.assign(nuts2=near[~near.index.duplicated()]["nuts2"].to_numpy())
+    ags = assign_municipalities(sites, towns)["ags"]
+    prefixes = pd.read_csv(ROOT / "data" / "shares" / "ags_nuts2.csv", comment="#", dtype=str)
+    region = pd.Series(pd.NA, index=sites.index, dtype="string")
+    for prefix, nuts2 in zip(prefixes["ags_prefix"], prefixes["nuts2"], strict=True):
+        region[ags.str.startswith(prefix).to_numpy()] = nuts2
+    if region.isna().any():
+        raise SystemExit("an industrial site lies in a municipality without a NUTS2 region")
+    return sites.assign(district=ags.str[:5], nuts2=region)
 
 
 def site_cells(sites: pd.DataFrame) -> pd.DataFrame:
@@ -249,7 +249,7 @@ def main() -> None:
 
     cells = load_population_grid(args.grid)
     branches = industry_branches(args.branches)
-    sites = industrial_sites(args.sites, municipalities(args.boundaries[0]), cells)
+    sites = industrial_sites(args.sites, municipalities(args.boundaries[0]))
     sites, branches = move_to_sites(branches, sites)
     on_sites = sites["grid"].sum() / 1e6
     print(
