@@ -564,6 +564,9 @@ def backcast(
     load_shedding_cost: float = typer.Option(
         1000.0, help="Cost of unserved load in EUR/MWh, which keeps every hour solvable."
     ),
+    cap_gas_to_observed: bool = typer.Option(
+        False, help="Cap national gas dispatch at SMARD's observed hourly gas generation."
+    ),
     hours: Path | None = typer.Option(
         None, help="CSV whose first column lists the hours to solve (default: all)."
     ),
@@ -623,6 +626,8 @@ def backcast(
     try:
         if method not in METHODS:
             raise BackcastError(f"--method must be one of {', '.join(METHODS)}, got {method!r}")
+        if method == TWO_RUN and cap_gas_to_observed:
+            raise BackcastError("--cap-gas-to-observed requires --method single")
         network = load_network(network_dir)
         if borders_by_tso:
             network = split_borders_by_tso(
@@ -687,6 +692,9 @@ def backcast(
                     f"{len(unusable)} of the requested hours lack cross-border or generation "
                     f"data, e.g. {unusable[0]}"
                 )
+        gas_cap = (
+            smard.read_table(data, "generation_de", year)["gas"] if cap_gas_to_observed else None
+        )
         if method == TWO_RUN:
             result = run_two_run_backcast(
                 network,
@@ -700,7 +708,14 @@ def backcast(
             )
         else:
             result = run_backcast(
-                network, inputs, subset, load_shedding_cost, threshold, block_hours, workers
+                network,
+                inputs,
+                subset,
+                load_shedding_cost,
+                threshold,
+                block_hours,
+                workers,
+                gas_cap_mw=gas_cap,
             )
         opf = result.opf
         _write_opf(opf, out)
