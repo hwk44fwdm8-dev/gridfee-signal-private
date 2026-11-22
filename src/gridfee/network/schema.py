@@ -54,7 +54,8 @@ class Line(BaseModel):
 
     ``susceptance_mw_per_rad`` is the flow in MW per radian of voltage angle
     difference: flow(from -> to) = susceptance * (theta_from - theta_to).
-    ``capacity_mw`` limits the flow in both directions.
+    ``capacity_mw`` limits the flow in both directions. ``voltage_kv`` is the voltage
+    level where the network has several (empty for DC links and merged corridors).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -64,6 +65,7 @@ class Line(BaseModel):
     to_zone: str
     susceptance_mw_per_rad: float = Field(gt=0, allow_inf_nan=False)
     capacity_mw: float = Field(gt=0, allow_inf_nan=False)
+    voltage_kv: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def _check_endpoints(self) -> Self:
