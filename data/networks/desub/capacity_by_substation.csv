@@ -642,7 +642,6 @@ goettingen,wind_onshore,91.651
 gohrpunkt,biomass,1.177
 gohrpunkt,gas,19.942
 gohrpunkt,hydro,0.104
-gohrpunkt,lignite,2120.0
 gohrpunkt,other_conventional,5.547
 gohrpunkt,solar,39.075
 gohrpunkt,wind_onshore,67.73
@@ -1758,7 +1757,7 @@ rommersheim,other_renewable,0.006
 rommersheim,solar,201.023
 rommersheim,wind_onshore,609.803
 rommerskirchen,gas,0.145
-rommerskirchen,lignite,4317.0
+rommerskirchen,lignite,6437.0
 rommerskirchen,other_conventional,0.05
 rommerskirchen,solar,11.36
 rommerskirchen,wind_onshore,30.85

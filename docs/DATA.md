@@ -259,7 +259,9 @@ section does that.
 use in MWh for `households`, commerce/trade/services (`cts`) and `industry`, and
 industry again split by the working hours of its branches (`industry_s1_wt_sa` ...
 `industry_s3_wt_sa_so`). `gridfee backcast --sector-demand` uses it in place of the
-population share (after `scripts/build_desub_shares.py` has put it on the buses).
+population share (after `scripts/build_desub_shares.py` has put it on the buses);
+ASSUMPTION: a substation's load is split evenly over its connected voltage levels, as
+the 110 kV grid below can be fed from both, while its plants sit on the lowest one).
 Rebuild it with (needs the `derive` extra; downloads about 300 MB):
 
 ```bash
@@ -364,6 +366,10 @@ totals per technology are the plants'. ASSUMPTION: the nearest substation is whe
 plant feeds in, whatever its voltage level and whichever lower-voltage grid lies in
 between; capacity-weighted, plants are 3 km (hard coal) to 17 km (wind, biomass) from
 their substation. A substation's zone can differ from the plant's `zone_de22`.
+A unit of 100 MW or more that is located only by the centre of its district goes to
+the substation of the located blocks of its plant (same technology, district and name
+without the block; `placement_basis` `same_plant`): Neurath F and G, 2,120 MW, which
+the district centre put on a substation with 220 kV only.
 
 Offshore wind (8.4 GW) feeds in where its cable ends, not at the substation nearest to
 its position at sea. `data/plants/offshore_connections.csv` has, per wind farm of
