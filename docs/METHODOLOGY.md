@@ -441,7 +441,8 @@ Modelled redispatch is the grid run's dispatch minus the market run's, in MW per
 which with hourly data is MWh: `redispatch_mw.csv` per generator (fuel or plant class
 and zone; negative = lowered), `redispatch_raised_by_zone_mw.csv` and
 `redispatch_lowered_by_zone_mw.csv` per zone of the network, and
-`redispatch_hourly.csv` with the MWh raised, the MWh lowered and their cost per hour.
+`redispatch_hourly.csv` with the MWh raised, the MWh lowered, the MWh of it below
+minimum load and their cost per hour.
 
 The method adds these **assumptions**:
 
@@ -451,7 +452,19 @@ The method adds these **assumptions**:
   Plants are thus moved at cost, as the cost-based German redispatch intends, and the
   markup stands for the cost of changing a schedule. It is not taken from a source.
   It keeps the grid run from moving plants without an overload. No start-up costs,
-  minimum loads, ramping or lead times: every plant can move in every hour.
+  ramping or lead times: every plant can move in every hour.
+- **Minimum load** (`--minimum-load data/costs/minimum_load.csv`, default: none): a
+  generator of a listed fuel keeps that share of its market run output in the grid
+  run, so the units the market run has running can be lowered to their minimum load
+  but not freely to zero. The form is linear: the units are taken to run at full
+  output in the market run, so their minimum load is the share of that output, and
+  a generator not running in the market run has none. Going below it stands for
+  shutting units down and costs `--below-minimum-load-cost` per MWh on top of the
+  cost of lowering (default: `--load-shedding-cost`); `redispatch_hourly.csv` gives
+  the MWh lowered below it in `below_minimum_mwh`. The shares are `p_min_pu` of
+  PyPSA-Eur (lignite 50 %, hard coal 38 %, gas as combined-cycle 45 %, nuclear 50 %);
+  the cost of going below is not taken from a source. Start-up decisions (whole
+  units on or off) are not modelled.
 - **What curtailed wind and solar cost** (`--curtailment-cost`, default: the market
   run's price of the hour, not below zero): lowering feed-in that has no marginal
   cost costs this per MWh plus the markup. That is wind and solar, and also the

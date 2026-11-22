@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 from gridfee.backcast import BackcastError, run_backcast
 from gridfee.cli import app
 from gridfee.signal import NEGATIVE, NEUTRAL, POSITIVE
-from gridfee.two_run import RedispatchCosts, run_two_run_backcast
+from gridfee.two_run import RedispatchCosts, read_minimum_load, run_two_run_backcast
 
 from .test_backcast import HOURS, NETWORK, _fuel_inputs, _inputs, _write_network, _write_tables
 
@@ -33,7 +33,7 @@ def test_market_run_ignores_the_line_and_the_grid_run_moves_what_overloads_it():
     assert result.opf.flows_mw["N-S"].abs().max() <= 100.0 + 1e-6
     assert result.opf.dispatch_mw.loc[HOURS[1], "wind_onshore:N"] == pytest.approx(150.0)
     hourly = result.hourly()
-    assert hourly.loc[HOURS[1]].tolist() == pytest.approx([50.0, 50.0, 50 * 41.0 + 50 * 1.0])
+    assert hourly.loc[HOURS[1]].tolist() == pytest.approx([50.0, 50.0, 0.0, 50 * 41.0 + 50 * 1.0])
     raised, lowered = result.by_zone()
     assert raised.loc[HOURS[1], "S"] == pytest.approx(50.0)
     assert lowered.loc[HOURS[1], "N"] == pytest.approx(50.0)
@@ -79,6 +79,65 @@ def test_cheaper_plant_behind_the_line_is_lowered_for_a_dearer_one():
     assert abs(result.opf.shadow_prices.loc[HOURS[0], "N-S"]) == pytest.approx(62.0)
     volume = result.hourly().loc[HOURS[0]]
     assert volume["cost_eur"] == pytest.approx(volume["raised_mwh"] * 62.0)
+
+
+def _lignite_run(**costs):
+    """h0: the market run has 80 MW of lignite (30) in N; 40 MW of it must go to gas (90) in S."""
+    inputs = _fuel_inputs(generation_costs={"lignite": 30.0, "gas": 90.0})
+    return run_two_run_backcast(NETWORK, inputs, HOURS[[0]], 1000.0, costs=RedispatchCosts(**costs))
+
+
+def test_lignite_is_lowered_down_to_its_minimum_load_and_wind_after_it():
+    half = _lignite_run(minimum_load={"lignite": 0.5}).redispatch_mw.loc[HOURS[0]]
+    assert half[half != 0].to_dict() == pytest.approx({"lignite:N": -40.0, "gas:S": 40.0})
+
+    # At full minimum load lignite stays; wind is curtailed at the market price (30) + 1.
+    full = _lignite_run(minimum_load={"lignite": 1.0})
+    moved = full.redispatch_mw.loc[HOURS[0]]
+    assert moved[moved != 0].to_dict() == pytest.approx({"wind_onshore:N": -40.0, "gas:S": 40.0})
+    assert full.below_minimum_mw.to_numpy().max() == 0.0
+    assert full.redispatch_cost_eur[HOURS[0]] == pytest.approx(40 * 91.0 + 40 * 31.0)
+    assert abs(full.opf.shadow_prices.loc[HOURS[0], "N-S"]) == pytest.approx(122.0)
+
+
+def test_lowering_below_the_minimum_load_costs_the_below_minimum_cost_on_top():
+    """Floor 60 MW; curtailing wind at 1000 is dearer than 20 MW of lignite below it at 100."""
+    result = _lignite_run(
+        curtailment_cost=1000.0, minimum_load={"lignite": 0.75}, below_minimum_cost=100.0
+    )
+
+    moved = result.redispatch_mw.loc[HOURS[0]]
+    assert moved[moved != 0].to_dict() == pytest.approx({"lignite:N": -40.0, "gas:S": 40.0})
+    assert result.below_minimum_mw.loc[HOURS[0], "lignite:N"] == pytest.approx(20.0)
+    assert result.hourly().loc[HOURS[0], "below_minimum_mwh"] == pytest.approx(20.0)
+    assert result.redispatch_cost_eur[HOURS[0]] == pytest.approx(40 * 91 - 40 * 29 + 20 * 100)
+    assert abs(result.opf.shadow_prices.loc[HOURS[0], "N-S"]) == pytest.approx(91.0 + 71.0)
+    assert result.opf.dispatch_mw.loc[HOURS[0], "lignite:N"] == pytest.approx(40.0)
+
+
+def test_minimum_load_needs_a_cost_and_shares_between_zero_and_one(tmp_path):
+    inputs = _fuel_inputs(generation_costs={"lignite": 30.0, "gas": 90.0})
+    with pytest.raises(BackcastError, match="below_minimum_cost"):
+        run_two_run_backcast(
+            NETWORK, inputs, HOURS[[0]], None, costs=RedispatchCosts(minimum_load={"lignite": 0.5})
+        )
+    with pytest.raises(BackcastError, match="minimum load of lignite"):
+        RedispatchCosts(minimum_load={"lignite": 1.5})
+    with pytest.raises(BackcastError, match="below minimum load"):
+        RedispatchCosts(below_minimum_cost=0.0)
+
+    path = tmp_path / "minimum_load.csv"
+    path.write_text("# note\ntechnology,minimum_load\nlignite,0.5\ngas,0.45\n", encoding="utf-8")
+    assert read_minimum_load(path) == {"lignite": 0.5, "gas": 0.45}
+    path.write_text("technology,minimum_load\nlignite,0.5\nlignite,0.4\n", encoding="utf-8")
+    with pytest.raises(BackcastError, match="twice"):
+        read_minimum_load(path)
+
+
+def test_shipped_minimum_load_names_fuels_of_the_cost_table():
+    shares = read_minimum_load("data/costs/minimum_load.csv")
+    assert set(shares) == {"lignite", "hard_coal", "gas", "nuclear"}
+    assert all(0 < share < 1 for share in shares.values())
 
 
 def test_results_do_not_depend_on_the_chunks_or_a_subset_of_hours():
@@ -131,6 +190,15 @@ def test_cli_backcast_two_run_writes_the_redispatch_and_leaves_the_single_run_as
     # A single run into the directory of a two-run leaves none of its redispatch files.
     CliRunner().invoke(app, base + [str(tmp_path / "two")])
     assert names == sorted(path.name for path in (tmp_path / "two").iterdir())
+
+    # A minimum load for the residual plants of S, which the market run does not run in h1.
+    (tmp_path / "minimum.csv").write_text("technology,minimum_load\nresidual,0.5\n")
+    floor = ["--method", "two-run", "--minimum-load", str(tmp_path / "minimum.csv")]
+    kept = CliRunner().invoke(app, base + [str(tmp_path / "floor"), *floor])
+    assert "Minimum load (ASSUMPTION" in kept.output and "residual 50%" in kept.output
+    hourly = pd.read_csv(tmp_path / "floor" / "redispatch_hourly.csv", index_col=0)
+    assert hourly["below_minimum_mwh"].tolist() == [0.0] * 4
+    assert hourly["raised_mwh"].round(6).tolist() == [0.0, 50.0, 0.0, 0.0]
 
     bad = CliRunner().invoke(app, base + [str(tmp_path / "bad"), "--method", "three"])
     assert bad.exit_code == 1 and "--method must be one of single, two-run" in bad.output

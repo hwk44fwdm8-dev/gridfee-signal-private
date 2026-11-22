@@ -1,0 +1,11 @@
+# Minimum load of a running unit as a share of its output, per technology (ASSUMPTION;
+# see docs/METHODOLOGY.md). `gridfee backcast --method two-run --minimum-load` reads it.
+# Source: p_min_pu of PyPSA-Eur, data/unit_commitment.csv at commit
+#   4b2822102a3b4b2c90be1b48bf221a2bb59e0d06 (https://github.com/PyPSA/pypsa-eur), rows
+#   lignite, coal (hard_coal), CCGT (gas: every gas plant counts as a combined-cycle plant,
+#   as in generation_costs_2023.csv) and nuclear.
+technology,minimum_load
+lignite,0.5
+hard_coal,0.38
+gas,0.45
+nuclear,0.5
