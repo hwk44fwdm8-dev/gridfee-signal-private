@@ -81,6 +81,56 @@ used so that all rows have one source. The commercial exports and imports per bo
 that SMARD serves today add up to larger gross totals than the published 42.4 and
 54.1 TWh, so only the net figure is checked.
 
+## Output per generation unit (`gridfee.data.smard_units`)
+
+`gridfee collect-units --year 2023` collects the hourly output SMARD publishes per
+generation unit ("Kraftwerksdaten": units of plants of 100 MW or more). SMARD's own
+power plant list,
+[power_plant_metadata.json](https://www.smard.de/app/power_plant_data/power_plant_metadata.json),
+names the units, their fuel, capacity, status, location and the id of each output
+series; the series come from the same chart data API as above, in the region of the
+unit's TSO. Nothing about a unit is taken from another source. Licence as above.
+
+| file | content |
+| --- | --- |
+| `smard_unit_generation_<year>.csv` | hours x output series, MW (= MWh per hour); a column is named after the MaStR number of the unit (`SEE…`) |
+| `smard_units_<year>.csv` | every unit listed with an output series: plant, unit, EIC codes, TSO, country, fuel, capacity, status, town, coordinates, hours with a value and energy in the year |
+| `smard_unit_coverage_<year>.csv` | per fuel: units, capacity, energy of the units, national energy (`smard_generation_de_<year>.csv`, so run `collect` first) and their ratio |
+
+Missing hours stay missing; nothing is interpolated. Two units that SMARD gives one
+series (the two units of Kraftwerk Lichterfelde) are one column, under the larger
+unit (`series_unit_id`), and both count in the coverage.
+
+**The list is today's, not the year's.** It has no unit that SMARD has since dropped:
+no nuclear unit (the last three ran until 15 April 2023) and none of the hard coal and
+gas units closed since. No other list of series ids was found, so those units are
+absent. Of the 212 units listed, 142 (141 series) have values in 2023 and 70 have none.
+The list also has units below 100 MW that belong to larger plants, and 21 pumped
+storage units in Luxembourg and Austria that feed into German TSO zones.
+
+**Coverage 2023** (data as downloaded on 22 November 2026):
+
+| fuel | units with values | capacity (MW) | units (TWh) | national (TWh) | share |
+| --- | --- | --- | --- | --- | --- |
+| lignite | 29 | 17 739 | 76.7 | 77.8 | 98.5 % |
+| hard coal | 24 | 10 188 | 23.2 | 39.8 | 58.5 % |
+| gas | 44 | 11 442 | 25.4 | 51.1 | 49.8 % |
+| pumped storage | 35 | 6 182 | 7.1 | 10.2 | 69.7 % |
+| other conventional | 10 | 2 020 | 5.5 | 16.4 | 33.5 % |
+| nuclear | 0 | 0 | 0 | 6.7 | 0 % |
+
+- Fuels are SMARD's labels. Oil ("Mineralölprodukte") and "Sonstige konventionelle
+  Energieträger" are compared with the national "other conventional" series; that
+  oil belongs there is an ASSUMPTION. Units labelled "Wärme" and "Abfall" (8, none with
+  values in 2023) and the two biomass units (no values) are not compared.
+- Only 15 of the 35 pumped storage units are in Germany; they produce 3.9 TWh, 38 % of
+  the national series. The sum of all 35 exceeds the national series in 2 053 hours (by
+  up to 422 MW), so the national series does not hold all of the foreign units.
+- The lignite units together exceed the national lignite series in 813 hours, by up to
+  1 412 MW. The reason is not known; the two are different SMARD series and are not
+  reconciled here.
+- 22 953 hours are missing in the 141 series (1.9 %), most of them in gas units.
+
 ## Historical injections (`gridfee.injections`)
 
 - zonal demand = load of the TSO zone × population share of the zone
@@ -259,7 +309,9 @@ section does that.
 use in MWh for `households`, commerce/trade/services (`cts`) and `industry`, and
 industry again split by the working hours of its branches (`industry_s1_wt_sa` ...
 `industry_s3_wt_sa_so`). `gridfee backcast --sector-demand` uses it in place of the
-population share (after `scripts/build_desub_shares.py` has put it on the buses).
+population share (after `scripts/build_desub_shares.py` has put it on the buses);
+ASSUMPTION: a substation's load is split evenly over its connected voltage levels, as
+the 110 kV grid below can be fed from both, while its plants sit on the lowest one).
 Rebuild it with (needs the `derive` extra; downloads about 300 MB):
 
 ```bash
@@ -374,6 +426,10 @@ totals per technology are the plants'. ASSUMPTION: the nearest substation is whe
 plant feeds in, whatever its voltage level and whichever lower-voltage grid lies in
 between; capacity-weighted, plants are 3 km (hard coal) to 17 km (wind, biomass) from
 their substation. A substation's zone can differ from the plant's `zone_de22`.
+A unit of 100 MW or more that is located only by the centre of its district goes to
+the substation of the located blocks of its plant (same technology, district and name
+without the block; `placement_basis` `same_plant`): Neurath F and G, 2,120 MW, which
+the district centre put on a substation with 220 kV only.
 
 Offshore wind (8.4 GW) feeds in where its cable ends, not at the substation nearest to
 its position at sea. `data/plants/offshore_connections.csv` has, per wind farm of
@@ -471,6 +527,10 @@ and `--generation-costs`) replaces the one cost per fuel:
 - **Observed bounds** (`--plant-window day` or `week`, Europe/Berlin): per fuel, the
   highest national output of the day is the available capacity and the lowest output
   of the day runs at no cost. Both are split over zones by `generation_shares.csv`.
+  With `--plant-window year` the capacity is the highest output of the year and
+  stays zero outside the period in which the fuel produced anything. The substation
+  grid is run this way: with the daily bound no plant is left to start behind a full
+  line, and load is cut instead.
 - **Balance of the observations:** in each hour, SMARD load plus physical net export
   minus national generation is spread over the zones by their share of demand, as a
   supply at no cost (generator `balance:<zone>`) where it is positive and as demand

@@ -1,0 +1,15 @@
+# 2023 on the substation grid, population load split. Repo commit 8ed361b5516d22c1ed42e314a0212f3cf8061e8d (branch devin/1795366869-substation-grid).
+# Capacity table: data/networks/desub/capacity_by_substation.csv as of 568500b (identical to the branch head 5cb84a5).
+# Inputs: scripts/build_desub_shares.py --network NETWORK --out SHARES ; network = zones.csv, lines.csv in desub_network_and_inputs.tar.gz
+# Run once per piece 00..29 (hours/NN.csv = 292 consecutive hours each; the 4 hours 2023-06-17 20:00-23:00 are left out), then concatenated.
+#!/bin/bash
+# usage: run.sh piece
+cd /home/ubuntu/repos/gridfee-signal; S=/home/ubuntu/work/desub/shares; Y=/home/ubuntu/work/desub/year
+.venv/bin/gridfee backcast --year 2023 --network /home/ubuntu/work/desub/network \
+    --population-shares $S/population_shares.csv --capacity-shares $S/capacity_shares.csv \
+    --capacity-factors $S/capacity_factors_2023.csv --generation-shares $S/generation_shares.csv \
+    --generation-costs data/costs/generation_costs_2023.csv \
+    --plant-efficiency $S/plant_efficiency.csv --fuel-prices data/costs/fuel_prices_2023.csv \
+    --plant-window year --borders-by-tso --hours $Y/hours/$1.csv \
+    --report-zones $S/report_zones.csv --report-weights $S/report_weights.csv --out $Y/piece$1 > $Y/piece$1.log 2>&1
+echo "$1 exit $?" >> $Y/done.log

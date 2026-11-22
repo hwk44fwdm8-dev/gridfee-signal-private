@@ -9,9 +9,10 @@ region, the efficiency classes and weather factors of the 38-region network (dat
 data/weather/de38), and writes the share, weather and reporting files of
 `gridfee backcast` with one row or column per bus.
 
-Load and plants of a substation sit on one bus: its lowest voltage level that is
-connected (ASSUMPTION: the 110 kV grid below is fed from 220 kV where a substation
-has it). Tee points and the other voltage level carry nothing.
+The plants of a substation sit on one bus: its lowest voltage level that is
+connected. Its load is split evenly over its connected voltage levels (ASSUMPTION:
+the 110 kV grid below is fed from both levels where a substation has both; which
+level feeds how much is not known). Tee points carry nothing.
 """
 
 from __future__ import annotations
@@ -31,9 +32,23 @@ WEATHER = ("wind_onshore", "wind_offshore", "solar")
 
 
 def injection_bus(buses: pd.DataFrame) -> pd.Series:
-    """Per substation, the bus that takes its load and plants."""
+    """Per substation, the bus that takes its plants."""
     connected = buses[buses["connected"]].sort_values("voltage_kv")
     return connected.groupby("substation_id")["zone_id"].first()
+
+
+def load_buses(buses: pd.DataFrame) -> pd.DataFrame:
+    """``substation_id``, ``zone_id`` and ``part``: the buses that share a substation's load."""
+    connected = buses.loc[buses["connected"], ["substation_id", "zone_id"]]
+    count = connected.groupby("substation_id")["zone_id"].transform("count")
+    return connected.assign(part=1.0 / count).reset_index(drop=True)
+
+
+def on_load_buses(per_substation: pd.DataFrame, parts: pd.DataFrame) -> pd.DataFrame:
+    """Values per substation (index) as values per bus, split by ``parts``."""
+    rows = parts.merge(per_substation, left_on="substation_id", right_index=True)
+    values = rows[per_substation.columns].mul(rows["part"], axis=0)
+    return values.groupby(rows["zone_id"]).sum()
 
 
 def main() -> None:
@@ -69,7 +84,8 @@ def main() -> None:
     station = buses.set_index("zone_id")["substation_id"]
     table["nuts2"] = station.map(subs["nuts2"])
     table["report_zone"] = station.map(subs["report_zone"])
-    population = load["population"].rename(index=bus_of)
+    parts = load_buses(buses)
+    population = on_load_buses(load[["population"]], parts)["population"]
     table["population"] = population.reindex(table.index).fillna(0.0)
     table["of_region"] = table["population"] / table.groupby("nuts2")["population"].transform("sum")
 
@@ -78,14 +94,14 @@ def main() -> None:
         args.out / "population_shares.csv"
     )
 
-    # Annual use per sector, on the substation's bus (gridfee backcast --sector-demand).
+    # Annual use per sector, on the substation's buses (gridfee backcast --sector-demand).
     sectors = pd.read_csv(args.sector_demand, comment="#")
     unknown = sorted(set(sectors["substation_id"]) - set(bus_of.index))
     if unknown:
         raise SystemExit(f"sector demand for substations without a connected bus: {unknown}")
-    sectors["zone_id"] = sectors["substation_id"].map(bus_of)
     columns = [c for c in sectors.columns if c in SECTORS or c in INDUSTRY_COLUMNS]
-    sectors.groupby("zone_id")[columns].sum().to_csv(args.out / "sector_demand.csv")
+    per_substation = sectors.groupby("substation_id")[columns].sum()
+    on_load_buses(per_substation, parts).to_csv(args.out / "sector_demand.csv")
 
     # Plants: MW per substation and technology, on the substation's bus.
     capacity = pd.read_csv(args.capacity, comment="#")
