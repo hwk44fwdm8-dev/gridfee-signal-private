@@ -42,7 +42,14 @@ from gridfee.signal import (
     compute_fee_signal,
     write_signal,
 )
-from gridfee.two_run import METHODS, TWO_RUN, RedispatchCosts, TwoRunResult, run_two_run_backcast
+from gridfee.two_run import (
+    METHODS,
+    TWO_RUN,
+    RedispatchCosts,
+    TwoRunResult,
+    read_minimum_load,
+    run_two_run_backcast,
+)
 from gridfee.validation import (
     FAIL,
     ValidationError,
@@ -609,6 +616,18 @@ def backcast(
         help="With --method two-run: EUR per MWh of curtailed wind, solar and other feed-in "
         "without a marginal cost. Default: the market run's price of the hour.",
     ),
+    minimum_load: Path | None = typer.Option(
+        None,
+        help="With --method two-run: CSV with technology and minimum_load "
+        "(data/costs/minimum_load.csv). A generator of a listed fuel keeps this share of "
+        "its market run output in the grid run unless it pays --below-minimum-load-cost "
+        "on top. Default: no minimum load.",
+    ),
+    below_minimum_load_cost: float | None = typer.Option(
+        None,
+        help="With --minimum-load: EUR per MWh, on top of the cost of lowering, by which a "
+        "plant is lowered below its minimum load. Default: --load-shedding-cost.",
+    ),
     wind_tolerance: float = typer.Option(0.10, help="Allowed deviation of the wind north share."),
     flow_tolerance: float = typer.Option(
         0.10, help="Allowed deviation of the net export per neighbour."
@@ -694,7 +713,12 @@ def backcast(
                 subset,
                 load_shedding_cost,
                 threshold,
-                RedispatchCosts(redispatch_markup, curtailment_cost),
+                RedispatchCosts(
+                    redispatch_markup,
+                    curtailment_cost,
+                    {} if minimum_load is None else read_minimum_load(minimum_load),
+                    below_minimum_load_cost,
+                ),
                 block_hours=block_hours,
                 workers=workers,
             )
@@ -841,6 +865,16 @@ def backcast(
                 )
                 + "."
             )
+            if result.costs.minimum_load:
+                notes.append(
+                    "Minimum load (ASSUMPTION, docs/METHODOLOGY.md): "
+                    + ", ".join(
+                        f"{fuel} {share:.0%}" for fuel, share in result.costs.minimum_load.items()
+                    )
+                    + " of the market run output is kept unless lowered at "
+                    f"{below_minimum_load_cost or load_shedding_cost:g} EUR/MWh on top; "
+                    f"{moved['below_minimum_mwh'].sum() / 1e3:,.1f} GWh were lowered below it."
+                )
         report = _validate(
             network,
             opf.flows_mw,

@@ -20,12 +20,18 @@ independent of each other in both runs.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
 
 import pandas as pd
 
-from gridfee.backcast import SHEDDING_TOLERANCE_MW, BackcastError, BackcastInputs
+from gridfee.backcast import (
+    GENERATOR_SEPARATOR,
+    SHEDDING_TOLERANCE_MW,
+    BackcastError,
+    BackcastInputs,
+)
 from gridfee.flows import OPFResult, run_dc_opf
 from gridfee.network import Zone, ZoneNetwork
 from gridfee.signal import FeeSignal, compute_fee_signal
@@ -36,6 +42,7 @@ METHODS = (SINGLE_RUN, TWO_RUN)
 MARKET_ZONE = "market"
 _KEPT = "kept "
 _RAISED = "raised "
+_MINIMUM = "minimum "
 REDISPATCH_TOLERANCE_MW = 1e-6
 DEFAULT_CHUNK_HOURS = 1000
 
@@ -52,10 +59,21 @@ class RedispatchCosts:
         solar, feed-in that follows its observed output, must-run output, imports)
         is lowered, on top of the markup. None: the market run's price of the hour,
         i.e. the market revenue the curtailed plant loses.
+    minimum_load: share of its market run output, per fuel (the generator id before
+        ``:``), that a generator of that fuel keeps in the grid run at no more than
+        the cost of lowering it otherwise: the units the market run has running can
+        only go down to their minimum load. Linear: the units are taken to run at
+        full output in the market run, so the share is their minimum load. Fuels
+        not named have none.
+    below_minimum_cost: EUR per MWh on top of the cost of lowering, by which a
+        generator is lowered below its minimum load, which stands for shutting units
+        down. None: the run's cost of unserved load.
     """
 
     markup: float = 1.0
     curtailment_cost: float | None = None
+    minimum_load: Mapping[str, float] = field(default_factory=dict)
+    below_minimum_cost: float | None = None
 
     def __post_init__(self) -> None:
         if not 0 < self.markup < float("inf"):
@@ -63,6 +81,23 @@ class RedispatchCosts:
         cost = self.curtailment_cost
         if cost is not None and not 0 <= cost < float("inf"):
             raise BackcastError(f"the curtailment cost must be >= 0, got {cost!r}")
+        for fuel, share in self.minimum_load.items():
+            if not 0 <= share <= 1:
+                raise BackcastError(f"the minimum load of {fuel} must be in [0, 1], got {share!r}")
+        cost = self.below_minimum_cost
+        if cost is not None and not 0 < cost < float("inf"):
+            raise BackcastError(f"the cost below minimum load must be > 0, got {cost!r}")
+
+
+def read_minimum_load(path: str | Path) -> dict[str, float]:
+    """Minimum load per fuel from a CSV with ``technology`` and ``minimum_load``."""
+    table = pd.read_csv(path, comment="#")
+    missing = {"technology", "minimum_load"} - set(table.columns)
+    if missing:
+        raise BackcastError(f"{path}: missing column(s) {sorted(missing)}")
+    if table["technology"].duplicated().any():
+        raise BackcastError(f"{path}: a technology is listed twice")
+    return dict(zip(table["technology"], table["minimum_load"].astype(float), strict=True))
 
 
 @dataclass(frozen=True)
@@ -76,6 +111,8 @@ class TwoRunResult:
     redispatch_mw: hours x generators, grid run minus market run: positive where a
         generator is raised, negative where it is lowered. With hourly data, MW is
         MWh per hour.
+    below_minimum_mw: hours x generators, >= 0: the part of the lowering that goes
+        below the minimum load (``costs.minimum_load``).
     redispatch_cost_eur: cost of the movements per hour under ``costs``.
     signal: fee signal from the line shadow prices of the grid run.
     """
@@ -89,6 +126,7 @@ class TwoRunResult:
     redispatch_mw: pd.DataFrame
     redispatch_cost_eur: pd.Series
     signal: FeeSignal
+    below_minimum_mw: pd.DataFrame
 
     def by_zone(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Raised and lowered feed-in per zone, both hours x zones and >= 0."""
@@ -98,11 +136,12 @@ class TwoRunResult:
         return raised.rename_axis(columns="zone_id"), lowered.rename_axis(columns="zone_id")
 
     def hourly(self) -> pd.DataFrame:
-        """Per hour: MWh raised, MWh lowered and the cost of it."""
+        """Per hour: MWh raised, MWh lowered, of it below minimum load, and the cost."""
         return pd.DataFrame(
             {
                 "raised_mwh": self.redispatch_mw.clip(lower=0.0).sum(axis=1),
                 "lowered_mwh": (-self.redispatch_mw).clip(lower=0.0).sum(axis=1),
+                "below_minimum_mwh": self.below_minimum_mw.sum(axis=1),
                 "cost_eur": self.redispatch_cost_eur,
             }
         )
@@ -197,8 +236,21 @@ def run_two_run_backcast(
     available = (available * capacity).set_axis(hourly_index)
     scheduled = market.clip(lower=0.0)
     kept_peak = scheduled.max()
+    safe_peak = kept_peak.where(kept_peak > 0, 1.0)
     headroom = (available - scheduled).clip(lower=0.0)
     safe_capacity = capacity.where(capacity > 0, 1.0)
+    fuels = generators.index.str.split(GENERATOR_SEPARATOR).str[0]
+    share = pd.Series(fuels, index=generators.index).map(costs.minimum_load).fillna(0.0)
+    minimum = share[share > 0].index
+    if len(minimum) and costs.below_minimum_cost is None and load_shedding_cost is None:
+        raise BackcastError("a minimum load needs below_minimum_cost or a load shedding cost")
+    below_cost = (
+        costs.below_minimum_cost if costs.below_minimum_cost is not None else load_shedding_cost
+    )
+    floor = scheduled * share
+    # Lowering the output below the minimum load gives up what lowering saves, less
+    # the cost of going below it.
+    minimum_cost = kept_cost[minimum] - (below_cost or 0.0)
 
     grid_generators = pd.concat(
         [
@@ -222,16 +274,34 @@ def run_two_run_backcast(
                 ),
                 _RAISED,
             ),
+            _prefixed(
+                pd.DataFrame(
+                    {
+                        "zone": generators.loc[minimum, "zone"],
+                        "p_nom_mw": kept_peak[minimum],
+                        "marginal_cost_eur_per_mwh": minimum_cost.mean(),
+                    }
+                ),
+                _MINIMUM,
+            ),
         ]
     )
     grid_availability = pd.concat(
         [
-            (scheduled / kept_peak.where(kept_peak > 0, 1.0)).clip(0.0, 1.0).add_prefix(_KEPT),
+            ((scheduled - floor) / safe_peak).clip(0.0, 1.0).add_prefix(_KEPT),
             (headroom / safe_capacity).clip(0.0, 1.0).add_prefix(_RAISED),
+            (floor[minimum] / safe_peak[minimum]).clip(0.0, 1.0).add_prefix(_MINIMUM),
         ],
         axis=1,
     )
-    grid_cost = pd.concat([kept_cost.add_prefix(_KEPT), raised_cost.add_prefix(_RAISED)], axis=1)
+    grid_cost = pd.concat(
+        [
+            kept_cost.add_prefix(_KEPT),
+            raised_cost.add_prefix(_RAISED),
+            minimum_cost.add_prefix(_MINIMUM),
+        ],
+        axis=1,
+    )
     load = inputs.load_mw.loc[index].set_axis(hourly_index)
 
     grid_runs = [
@@ -252,10 +322,17 @@ def run_two_run_backcast(
     moved = pd.concat([run.dispatch_mw for run in grid_runs])
     kept = moved[_KEPT + generators.index].set_axis(generators.index, axis=1)
     raised = moved[_RAISED + generators.index].set_axis(generators.index, axis=1)
+    kept_minimum = pd.DataFrame(0.0, index=hourly_index, columns=generators.index)
+    kept_minimum[minimum] = moved[_MINIMUM + minimum].to_numpy()
+    below = floor - kept_minimum
+    below = below.where(below > REDISPATCH_TOLERANCE_MW, 0.0)
+    kept = kept + kept_minimum
     redispatch = raised - (scheduled - kept)
     redispatch = redispatch.where(redispatch.abs() > REDISPATCH_TOLERANCE_MW, 0.0)
-    redispatch_cost = (raised * raised_cost).sum(axis=1) - ((scheduled - kept) * kept_cost).sum(
-        axis=1
+    redispatch_cost = (
+        (raised * raised_cost).sum(axis=1)
+        - ((scheduled - kept) * kept_cost).sum(axis=1)
+        + below.sum(axis=1) * (below_cost or 0.0)
     )
 
     shedding = None
@@ -285,6 +362,7 @@ def run_two_run_backcast(
         redispatch_mw=redispatch.rename_axis(columns="generator_id"),
         redispatch_cost_eur=redispatch_cost.rename("cost_eur"),
         signal=signal,
+        below_minimum_mw=below.rename_axis(columns="generator_id"),
     )
 
 
