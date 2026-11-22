@@ -5,6 +5,5 @@ __pycache__/
 .ruff_cache/
 dist/
 build/
-/results/
 /data/raw/
 /data/cache/

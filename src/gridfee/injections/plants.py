@@ -25,6 +25,70 @@ class PlantError(ValueError):
     """The plant data cannot be located or placed."""
 
 
+def capacity_on_buses(
+    capacity: pd.DataFrame,
+    buses: pd.DataFrame,
+    plants: pd.DataFrame,
+    placement: pd.DataFrame,
+    connections: pd.DataFrame,
+) -> pd.DataFrame:
+    """Allocate substation totals, replacing only explicitly documented plant connections.
+
+    Unreviewed plants retain the lowest connected bus. A connection's ``zone_id``
+    is the onshore transmission terminal, after any dedicated plant/export
+    transformer, not the generator or offshore cable voltage. Load is unaffected.
+    """
+    connected = buses[buses["connected"]].sort_values("voltage_kv")
+    bus_of = connected.groupby("substation_id")["zone_id"].first()
+    unknown = set(capacity["substation_id"]) - set(bus_of.index)
+    if unknown:
+        raise PlantError(f"capacity on substations without a connected bus: {sorted(unknown)}")
+    if (~np.isfinite(capacity["capacity_mw"]) | (capacity["capacity_mw"] < 0)).any():
+        raise PlantError("capacity_mw must be non-negative and finite")
+    base = capacity.assign(zone_id=capacity["substation_id"].map(bus_of))
+    columns = ["zone_id", "technology", "capacity_mw"]
+    if connections.empty:
+        return base.groupby(columns[:2], as_index=False)["capacity_mw"].sum()
+    if connections["plant_id"].duplicated().any():
+        raise PlantError("plant connections must have unique plant_id")
+    if connections[["plant_id", "zone_id"]].isna().any().any():
+        raise PlantError("plant connections need plant_id and zone_id")
+    unknown = set(connections["zone_id"]) - set(connected["zone_id"])
+    if unknown:
+        raise PlantError(f"plant connections on unknown or disconnected buses: {sorted(unknown)}")
+    units = plants[["plant_id", "technology", "capacity_mw"]].merge(
+        placement[["plant_id", "substation_id"]], on="plant_id", validate="one_to_one"
+    )
+    unknown = set(connections["plant_id"]) - set(units["plant_id"])
+    if unknown:
+        raise PlantError(f"plant connections for unknown or unplaced plants: {sorted(unknown)}")
+    moves = connections[["plant_id", "zone_id"]].merge(units, on="plant_id", validate="one_to_one")
+    if (
+        ~np.isfinite(moves["capacity_mw"])
+        | (moves["capacity_mw"] < 0)
+        | ~moves["substation_id"].isin(bus_of.index)
+    ).any():
+        raise PlantError(
+            "plant connections need valid capacity and a connected original substation"
+        )
+    keys = ["substation_id", "technology"]
+    available = capacity.groupby(keys)["capacity_mw"].sum()
+    requested = moves.groupby(keys)["capacity_mw"].sum()
+    available = available.reindex(requested.index, fill_value=0.0)
+    if (requested > available + 0.001).any():
+        raise PlantError("connected plants exceed the substation's capacity total")
+    # The capacity table is rounded to 0.001 MW; keep its total exactly.
+    scale = (available / requested.where(requested > 0, 1.0)).clip(upper=1.0)
+    moves["capacity_mw"] *= pd.MultiIndex.from_frame(moves[keys]).map(scale).to_numpy()
+    deductions = moves.assign(
+        zone_id=moves["substation_id"].map(bus_of), capacity_mw=-moves["capacity_mw"]
+    )
+    allocated = pd.concat([base[columns], deductions[columns], moves[columns]])
+    result = allocated.groupby(columns[:2], as_index=False)["capacity_mw"].sum()
+    result["capacity_mw"] = result["capacity_mw"].clip(lower=0.0)
+    return result
+
+
 def distance_km(lat1, lon1, lat2, lon2):
     """Great-circle distance; the arguments broadcast like numpy arrays."""
     lat1, lon1, lat2, lon2 = (

@@ -1,4 +1,14 @@
-# gridfee-signal
+# gridfee-signal (private)
+
+> **Private, not for redistribution.** This repository is the private companion of
+> [gridfee-signal](https://github.com/hwk44fwdm8-dev/gridfee-signal). It holds the same code plus what
+> must not be public: network data built from JAO's Core Static Grid Model
+> (`data/networks/de22/jao_circuits.csv` and the JAO-rated `lines.csv`, all of
+> `data/networks/de38/` and `data/networks/desub/`) and every result computed on those
+> networks (`results/`). JAO's terms of use count anything derived from its files as its
+> content and bar passing it to third parties. Code and open data are developed in the
+> public repository and merged into this one; nothing here goes the other way unless it
+> contains no JAO-derived values.
 
 Open-source congestion-based grid fee signals for battery storage in Germany.
 
@@ -109,6 +119,11 @@ Runs of up to 3 missing hours are interpolated and logged; longer gaps stop the 
 (in cross-border series they stay missing and are reported).
 With `--reference`, annual totals are compared with Bundesnetzagentur figures (±5 %).
 
+`gridfee collect-units --year 2023` adds the hourly output per generation unit that
+SMARD publishes (units of plants of 100 MW or more) and compares its sums per fuel with
+the national series; see [docs/DATA.md](docs/DATA.md) for what the list covers. No
+other command uses these tables yet.
+
 `injections` splits each TSO zone's series over its zones: demand by population share,
 wind and solar by capacity share (`--population-shares`, `--capacity-shares`). With
 `--sector-demand` demand is split by the annual use of households, commerce and industry
@@ -139,13 +154,69 @@ gridfee backcast --year 2023          # writes results/backcast_2023/
 `data/networks/de22`, and writes flows, shadow prices, the fee signal
 (`fee_signal.csv`, `fee_signal_class.csv`, `--format parquet` with
 `pip install -e ".[parquet]"`) and `validation.md`. The full year takes about two
-minutes. `gridfee signal --results <dir>` computes the signal from the output of
+minutes. One problem for the year grows with the hours times the size of the network;
+`--block-hours 24 --workers 8` solves it a day at a time in eight processes, which a
+network of several hundred zones needs to fit in memory. `gridfee signal --results <dir>` computes the signal from the output of
 `gridfee run`, and `gridfee validate --results <dir> --year 2023` repeats the checks (into
 `revalidation.md`).
+
+### Figures
+
+```bash
+pip install -e ".[plots]"
+gridfee plot --results results/backcast_2023 --network data/networks/de38 \
+    --regions NUTS_RG_01M_2021_4326_LEVL_2.geojson
+```
+
+`plot` reads a results directory and writes PNG files into its `plots/` folder:
+
+| file | shows |
+| --- | --- |
+| `map_signal_hours.png` | hours with a positive and with a negative signal per zone |
+| `map_mean_signal.png` | mean fee signal per zone |
+| `map_lines.png` | hours in which each line is full and has a price; unserved load per zone |
+| `timeseries_signal.png` | hours with a signal per day; mean signal per day and zone |
+| `timeseries_lines.png` | hours per day in which each priced line is full |
+| `timeseries_unserved.png` | unserved load per day and zone |
+
+`--network` must be the network the results were computed on. `--regions` is optional:
+a GeoJSON file with one outline per zone (for the 38 regions, the NUTS 2021 level-2
+file of [Eurostat GISCO](https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units/territorial-units-statistics),
+whose `NUTS_ID` is the zone id). Without it the zones are drawn as points. Hours with
+unserved load are not in the fee signal, so the line figures leave them out as well.
+The tables behind the figures are functions of `gridfee.plots` that need only pandas.
+The figures inherit every assumption of the run they show.
 
 A **positive** signal means that feeding in at the zone adds to congestion and taking
 power out (charging a battery) relieves it; **negative** is the reverse. Method, sign
 convention, what is observed and what is assumed: [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+## Interactive results viewer
+
+Run from the repository root in your Python environment:
+
+```bash
+python -m pip install -e ".[viewer]"
+python -m streamlit run src/gridfee/viewer.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+```
+
+Open the local URL printed by Streamlit (normally <http://127.0.0.1:8501>). The
+app starts with synthetic data so you can try it without downloading data or
+running a model.
+
+To inspect a completed backcast or `run` + `signal`, stop the demo and start it
+with your results directory and the **same network used in that run**:
+
+```bash
+python -m streamlit run src/gridfee/viewer.py --server.address 127.0.0.1 --browser.gatherUsageStats false -- \
+  --results results/backcast_2023 --network data/networks/de22
+```
+
+Filter dates (Europe/Berlin) and explore the daily fee signal, zone locations,
+congested lines, and modeled unserved load. The viewer reads `fee_signal`,
+`shadow_prices`, and `flows_mw` as CSV or Parquet, plus `load_shedding_mw.csv`
+when present. It does not rerun the model, write to the run directory, or send
+your results to a hosted service. Restart it after replacing files in the run.
 
 ## Network config
 

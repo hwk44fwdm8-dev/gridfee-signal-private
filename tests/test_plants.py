@@ -7,6 +7,7 @@ import pytest
 from gridfee.injections.plants import (
     PlantError,
     capacity_by_substation,
+    capacity_on_buses,
     distance_km,
     locate_units,
     nearest_substation,
@@ -23,6 +24,90 @@ from place_plants import follow_located_blocks, place, plant_site, with_plant_li
 
 PLANTS = ROOT / "data" / "plants" / "plants_2023.csv"
 DESUB = ROOT / "data" / "networks" / "desub"
+
+
+def bus_allocation_inputs():
+    buses = pd.DataFrame(
+        [
+            ("a220", "a", 220, True),
+            ("a380", "a", 380, True),
+            ("b380", "b", 380, True),
+            ("c380", "c", 380, False),
+        ],
+        columns=["zone_id", "substation_id", "voltage_kv", "connected"],
+    )
+    capacity = pd.DataFrame(
+        [("a", "gas", 900.0), ("a", "solar", 5.0)],
+        columns=["substation_id", "technology", "capacity_mw"],
+    )
+    plants = pd.DataFrame(
+        [("large", "gas", 800.0), ("small", "gas", 100.0)],
+        columns=["plant_id", "technology", "capacity_mw"],
+    )
+    placement = pd.DataFrame(
+        [("large", "a"), ("small", "a")], columns=["plant_id", "substation_id"]
+    )
+    return capacity, buses, plants, placement
+
+
+def test_capacity_on_buses_moves_only_reviewed_plants_and_conserves_totals():
+    connections = pd.DataFrame({"plant_id": ["large"], "zone_id": ["a380"]})
+    allocated = capacity_on_buses(*bus_allocation_inputs(), connections)
+    mw = allocated.set_index(["zone_id", "technology"])["capacity_mw"]
+    assert mw["a380", "gas"] == 800
+    assert mw["a220", "gas"] == 100
+    assert mw["a220", "solar"] == 5
+    assert mw.sum() == 905
+
+
+def test_capacity_on_buses_can_correct_the_substation_and_preserve_a_lower_terminal():
+    connections = pd.DataFrame({"plant_id": ["large", "small"], "zone_id": ["b380", "a220"]})
+    allocated = capacity_on_buses(*bus_allocation_inputs(), connections)
+    mw = allocated.set_index(["zone_id", "technology"])["capacity_mw"]
+    assert mw["b380", "gas"] == 800 and mw["a220", "gas"] == 100
+
+
+def test_capacity_on_buses_empty_connections_keep_the_legacy_allocation():
+    allocated = capacity_on_buses(
+        *bus_allocation_inputs(), pd.DataFrame(columns=["plant_id", "zone_id"])
+    )
+    assert set(allocated.zone_id) == {"a220"}
+    assert allocated.capacity_mw.sum() == 905
+
+
+@pytest.mark.parametrize(
+    ("plant", "zone", "error"),
+    [
+        ("absent", "a380", "unknown or unplaced"),
+        ("large", "c380", "unknown or disconnected"),
+        ("large", "absent", "unknown or disconnected"),
+    ],
+)
+def test_capacity_on_buses_rejects_unknown_connections(plant, zone, error):
+    with pytest.raises(PlantError, match=error):
+        capacity_on_buses(
+            *bus_allocation_inputs(), pd.DataFrame({"plant_id": [plant], "zone_id": [zone]})
+        )
+
+
+def test_capacity_on_buses_rejects_duplicate_plant_connections():
+    with pytest.raises(PlantError, match="unique plant_id"):
+        capacity_on_buses(
+            *bus_allocation_inputs(),
+            pd.DataFrame({"plant_id": ["large", "large"], "zone_id": ["a220", "a380"]}),
+        )
+
+
+def test_capacity_on_buses_rejects_inconsistent_capacity_but_tolerates_rounding():
+    capacity, buses, plants, placement = bus_allocation_inputs()
+    connections = pd.DataFrame({"plant_id": ["large", "small"], "zone_id": ["a380", "a380"]})
+    capacity.loc[0, "capacity_mw"] = 899.9995
+    allocated = capacity_on_buses(capacity, buses, plants, placement, connections)
+    assert allocated.capacity_mw.sum() == pytest.approx(904.9995)
+    assert (allocated.capacity_mw >= 0).all()
+    capacity.loc[0, "capacity_mw"] = 700
+    with pytest.raises(PlantError, match="exceed"):
+        capacity_on_buses(capacity, buses, plants, placement, connections)
 
 
 def units(rows):
