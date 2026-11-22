@@ -9,6 +9,7 @@ from collections.abc import Iterable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 import pypsa
 
@@ -95,6 +96,8 @@ def run_dc_opf(
     ptdf_reference: str | Mapping[str, float] | None = None,
     block_hours: int | None = None,
     workers: int = 1,
+    dispatch_cap_mw: pd.Series | None = None,
+    capped_generators: Iterable[str] = (),
 ) -> OPFResult:
     """Minimise generation cost subject to zonal balances and line capacities.
 
@@ -120,6 +123,8 @@ def run_dc_opf(
         shadow prices are the same up to the solver's tolerance; where an hour has
         more than one cheapest dispatch, the one reported may differ.
     workers: processes that solve the blocks side by side.
+    dispatch_cap_mw: optional hourly upper bound on the combined output of
+        ``capped_generators``. It does not allocate the bound among locations.
     """
     if block_hours is not None and block_hours < 1:
         raise OPFError("block_hours must be at least 1")
@@ -132,6 +137,20 @@ def run_dc_opf(
     # PyPSA rejects timezone-aware snapshots, so it solves on positions and the
     # results get the caller's index back.
     index = load_mw.index
+    capped_generators = list(capped_generators)
+    if dispatch_cap_mw is not None:
+        if not capped_generators or set(capped_generators) - set(generators.index):
+            raise OPFError("dispatch cap needs a non-empty selection of known generators")
+        if len(set(capped_generators)) != len(capped_generators):
+            raise OPFError("capped_generators must be unique")
+        if not dispatch_cap_mw.index.is_unique or len(index.difference(dispatch_cap_mw.index)):
+            raise OPFError("dispatch cap lacks unique snapshots")
+        dispatch_cap_mw = dispatch_cap_mw.loc[index].astype(float)
+        if not np.isfinite(dispatch_cap_mw).all() or (dispatch_cap_mw < 0).any():
+            raise OPFError("dispatch cap must be finite and non-negative without gaps")
+        dispatch_cap_mw = dispatch_cap_mw.set_axis(pd.RangeIndex(len(index)))
+    elif capped_generators:
+        raise OPFError("capped_generators needs dispatch_cap_mw")
     positions = pd.RangeIndex(len(index))
     load_mw = load_mw.set_axis(positions)
     if availability is not None:
@@ -155,6 +174,8 @@ def run_dc_opf(
             None if availability is None else availability.iloc[start : start + step],
             None if marginal_cost is None else marginal_cost.iloc[start : start + step],
             load_shedding_cost,
+            None if dispatch_cap_mw is None else dispatch_cap_mw.iloc[start : start + step],
+            capped_generators,
         )
         for start in range(0, len(index), step)
     ]
@@ -193,13 +214,24 @@ def _solve_block(
         pd.DataFrame | None,
         pd.DataFrame | None,
         float | None,
+        pd.Series | None,
+        list[str],
     ],
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame | None, float]:
     """Solve the validated snapshots of one block as one problem.
 
     Returns flows, shadow prices, nodal prices, dispatch, load shedding and the cost.
     """
-    network, load_mw, generators, availability, marginal_cost, load_shedding_cost = block
+    (
+        network,
+        load_mw,
+        generators,
+        availability,
+        marginal_cost,
+        load_shedding_cost,
+        dispatch_cap_mw,
+        capped_generators,
+    ) = block
     n = build_pypsa_network(network)
     n.set_snapshots(load_mw.index)
     n.add("Load", load_mw.columns, bus=load_mw.columns, p_set=load_mw)
@@ -232,7 +264,7 @@ def _solve_block(
         # only). A generator without capacity adds one and changes nothing else.
         n.add("Generator", _ANCHOR, bus=network.zone_ids[0], p_nom=0.0, marginal_cost=1.0)
 
-    _solve(n)
+    _solve(n, dispatch_cap_mw, capped_generators)
 
     dispatch = n.generators_t.p.reindex(columns=n.generators.index, fill_value=0.0)
     dispatch = dispatch.drop(columns=_ANCHOR, errors="ignore")
@@ -319,7 +351,17 @@ def _validate_inputs(
     return load_mw, generators, availability
 
 
-def _solve(n: pypsa.Network) -> None:
+def _solve(
+    n: pypsa.Network,
+    dispatch_cap_mw: pd.Series | None = None,
+    capped_generators: Iterable[str] = (),
+) -> None:
+    def dispatch_cap(network: pypsa.Network, snapshots: pd.Index) -> None:
+        output = network.model["Generator-p"].sel(name=list(capped_generators)).sum("name")
+        network.model.add_constraints(
+            output <= dispatch_cap_mw.to_numpy(), name="Generator-dispatch-cap"
+        )
+
     # PyPSA and linopy log every solve at INFO and warn about lines without
     # resistance, which the linear flow model does not use.
     loggers = [logging.getLogger(name) for name in ("pypsa", "linopy")]
@@ -333,6 +375,7 @@ def _solve(n: pypsa.Network) -> None:
                 solver_name="highs",
                 assign_all_duals=True,
                 progress=False,
+                extra_functionality=None if dispatch_cap_mw is None else dispatch_cap,
                 solver_options={"output_flag": False, "log_to_console": False},
             )
     finally:

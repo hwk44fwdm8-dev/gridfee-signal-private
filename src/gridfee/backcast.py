@@ -705,6 +705,7 @@ def run_backcast(
     threshold: float = 0.0,
     block_hours: int | None = None,
     workers: int = 1,
+    gas_cap_mw: pd.Series | None = None,
 ) -> BackcastResult:
     """Solve the DC OPF for the backcast and compute the fee signal.
 
@@ -719,6 +720,9 @@ def run_backcast(
 
     ``block_hours`` and ``workers`` are those of :func:`gridfee.flows.run_dc_opf`:
     a large network needs the year solved in blocks of hours.
+
+    gas_cap_mw caps the national sum of gas dispatch per hour, including must-run
+    classes, without imposing additional plant-level or location-specific limits.
     """
     opf = run_dc_opf(
         network,
@@ -731,6 +735,10 @@ def run_backcast(
         ptdf_reference=inputs.ptdf_reference,
         block_hours=block_hours,
         workers=workers,
+        dispatch_cap_mw=gas_cap_mw,
+        capped_generators=()
+        if gas_cap_mw is None
+        else inputs.generators.index[inputs.generators.index.str.startswith("gas:")],
     )
     ptdf = opf.ptdf[network.internal_zone_ids]
     prices = opf.shadow_prices

@@ -13,6 +13,62 @@ TWO_ZONE_GENERATORS = make_generators({"cheap_N": ("N", 500, 20), "costly_S": ("
 THREE_ZONE_GENERATORS = make_generators({"cheap_A": ("A", 500, 10), "costly_C": ("C", 500, 50)})
 
 
+@pytest.mark.parametrize("block_hours,workers", [(None, 1), (2, 1), (2, 2)])
+def test_dispatch_cap_is_national_and_hourly(two_zone, hours, block_hours, workers):
+    generators = make_generators(
+        {"gas_N": ("N", 500, 20), "gas_S": ("S", 500, 30), "coal_S": ("S", 500, 50)}
+    )
+    load = pd.DataFrame({"S": [100.0] * 4}, index=hours)
+    result = run_dc_opf(
+        two_zone,
+        load,
+        generators,
+        dispatch_cap_mw=pd.Series([70.0, 0.0, 100.0, 200.0], index=hours),
+        capped_generators=["gas_N", "gas_S"],
+        block_hours=block_hours,
+        workers=workers,
+    )
+    np.testing.assert_allclose(
+        result.dispatch_mw[["gas_N", "gas_S"]].sum(axis=1), [70, 0, 100, 100]
+    )
+    assert result.dispatch_mw.at[hours[0], "gas_S"] == pytest.approx(10)
+
+
+@pytest.mark.parametrize("value", [-1.0, float("nan"), float("inf")])
+def test_dispatch_cap_rejects_invalid_values(two_zone, hours, value):
+    with pytest.raises(OPFError, match="finite and non-negative"):
+        run_dc_opf(
+            two_zone,
+            pd.DataFrame({"S": [100.0] * 4}, index=hours),
+            TWO_ZONE_GENERATORS,
+            dispatch_cap_mw=pd.Series(value, index=hours),
+            capped_generators=["cheap_N"],
+        )
+
+
+@pytest.mark.parametrize("selected", [[], ["missing"], ["cheap_N", "cheap_N"]])
+def test_dispatch_cap_rejects_empty_unknown_or_duplicate_generators(two_zone, hours, selected):
+    with pytest.raises(OPFError):
+        run_dc_opf(
+            two_zone,
+            pd.DataFrame({"S": [100.0] * 4}, index=hours),
+            TWO_ZONE_GENERATORS,
+            dispatch_cap_mw=pd.Series(50.0, index=hours),
+            capped_generators=selected,
+        )
+
+
+def test_dispatch_cap_rejects_missing_hours(two_zone, hours):
+    with pytest.raises(OPFError, match="unique snapshots"):
+        run_dc_opf(
+            two_zone,
+            pd.DataFrame({"S": [100.0] * 4}, index=hours),
+            TWO_ZONE_GENERATORS,
+            dispatch_cap_mw=pd.Series(50.0, index=hours[:1]),
+            capped_generators=["cheap_N"],
+        )
+
+
 def assert_frame(frame: pd.DataFrame, expected: dict[str, list[float]]) -> None:
     assert list(frame.columns) == list(expected)
     np.testing.assert_allclose(frame.to_numpy(), np.array(list(expected.values())).T, atol=1e-6)

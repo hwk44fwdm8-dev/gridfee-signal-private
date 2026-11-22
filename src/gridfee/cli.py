@@ -563,6 +563,9 @@ def backcast(
     load_shedding_cost: float = typer.Option(
         1000.0, help="Cost of unserved load in EUR/MWh, which keeps every hour solvable."
     ),
+    cap_gas_to_observed: bool = typer.Option(
+        False, help="Cap national gas dispatch at SMARD's observed hourly gas generation."
+    ),
     hours: Path | None = typer.Option(
         None, help="CSV whose first column lists the hours to solve (default: all)."
     ),
@@ -668,8 +671,18 @@ def backcast(
                     f"{len(unusable)} of the requested hours lack cross-border or generation "
                     f"data, e.g. {unusable[0]}"
                 )
+        gas_cap = (
+            smard.read_table(data, "generation_de", year)["gas"] if cap_gas_to_observed else None
+        )
         result = run_backcast(
-            network, inputs, subset, load_shedding_cost, threshold, block_hours, workers
+            network,
+            inputs,
+            subset,
+            load_shedding_cost,
+            threshold,
+            block_hours,
+            workers,
+            gas_cap_mw=gas_cap,
         )
         opf = result.opf
         _write_opf(opf, out)

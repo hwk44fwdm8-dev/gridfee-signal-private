@@ -63,6 +63,17 @@ def _inputs(**kwargs):
     return build_backcast_inputs(NETWORK, zonal, GENERATION, FLOWS, **kwargs)
 
 
+def test_backcast_caps_combined_gas_without_relocating_plants():
+    shares = pd.DataFrame({"N": [0.25], "S": [0.75]}, index=["gas"])
+    inputs = _inputs(generation_shares=shares, generation_costs={"gas": 40.0})
+    cap = pd.Series([80.0, 0.0, 100.0, 0.0], index=HOURS)
+    result = run_backcast(NETWORK, inputs, load_shedding_cost=1000.0, gas_cap_mw=cap)
+    gas = result.opf.dispatch_mw.filter(like="gas:").sum(axis=1)
+    assert (gas <= cap + 1e-6).all()
+    assert gas.iloc[0] == pytest.approx(80)
+    assert result.opf.load_shedding_mw.sum(axis=1).iloc[2] > 0
+
+
 def test_inputs_hold_demand_exports_imports_and_residual_generators():
     inputs = _inputs(residual_cost=40.0)
 
