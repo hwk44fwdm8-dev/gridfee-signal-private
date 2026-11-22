@@ -362,3 +362,36 @@ def test_a_cell_goes_past_a_position_without_room_for_it() -> None:
         cells, substations, limits=pd.Series({"west": 5.0, "near": 1.0, "far": 100.0})
     )
     assert list(placed["households"]) == [3.0, 0.0, 4.0]
+
+
+def test_the_cell_that_goes_least_further_to_a_position_with_room_passes_first() -> None:
+    # The cell at 8.1 is nearer to the full substation at 8.2, but the one at 7.95 goes
+    # less further to the one with room at 7.8.
+    cells = pd.DataFrame(
+        {
+            "lon": [8.1, 7.95],
+            "lat": [50.0, 50.0],
+            "nuts2": ["DE71"] * 2,
+            "households": [3.0, 3.0],
+            "cts": [0.0, 0.0],
+            "industry": [0.0, 0.0],
+        }
+    )
+    substations = pd.DataFrame(
+        {
+            "substation_id": ["middle", "full", "room"],
+            "tso": ["T"] * 3,
+            "nuts2": ["DE71"] * 3,
+            "lat": [50.0, 50.0, 50.0],
+            "lon": [8.0, 8.2, 7.8],
+        }
+    )
+    placed = place_on_substations(
+        cells, substations, limits=pd.Series({"middle": 4.0, "full": 0.0, "room": 100.0})
+    )
+    assert list(placed["households"]) == [3.0, 0.0, 3.0]
+    listed = pd.concat([cells, cells.assign(households=0.0, cts=[1.0, 0.0])])
+    by_sector = place_on_substations(
+        listed, substations, limits=pd.Series({"middle": 5.0, "full": 0.0, "room": 100.0})
+    )
+    assert list(by_sector["cts"]) == [1.0, 0.0, 0.0]
