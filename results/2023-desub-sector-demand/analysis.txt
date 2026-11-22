@@ -1,0 +1,123 @@
+                    observed_TWh  modelled_TWh
+balance                      NaN           5.1
+biomass                     37.3          36.6
+gas                         51.1          62.6
+hard_coal                   39.7          38.4
+hydro                       15.0          14.9
+import                       NaN          54.7
+lignite                     77.8          80.8
+nuclear                      6.7           7.2
+other_conventional          16.4          16.3
+other_renewable              1.2           1.2
+pumped_storage              10.2           9.9
+solar                       55.5          55.0
+wind_offshore               23.5          18.9
+wind_onshore               119.0         114.7
+hours solved 8756 unserved hours 2071 GWh 472.80069463365527
+unserved GWh internal 255.2259088412003
+SE4                           120.5
+FR/Amprion                     87.5
+thyrow-220                     69.3
+wuhlheide-220                  45.2
+bocklemuend-220                41.7
+brauweiler-220                 21.9
+bollenacker-220                20.1
+sechtem-220                    10.1
+bochum-220                      7.8
+herrenwyk-baltic-cable-380      7.3
+marzahn-220                     6.9
+FR/TransnetBW                   5.6
+fuehlingen-220                  4.9
+siegburg-220                    4.6
+ensdorf-220                     2.3
+hours per bus:
+wuhlheide-220                 924
+bocklemuend-220               718
+SE4                           688
+thyrow-220                    408
+herrenwyk-baltic-cable-380    341
+marzahn-220                   259
+FR/Amprion                    232
+bollenacker-220               181
+brauweiler-220                170
+bochum-220                    103
+signal hours 6685
+full lines per hour:
+(-1, 0]         12
+(0, 2]          84
+(2, 5]         787
+(5, 10]       3420
+(10, 20]      2367
+(20, 1000]      15
+count    6685.0
+mean        9.4
+std         3.7
+min         0.0
+25%         7.0
+50%         9.0
+75%        12.0
+max        24.0
+                  hours         kind   kv                from                          to      mw
+11T0-0000-1388-P   5441         line  220        osterath-220               gohrpunkt-220   362.8
+10T-DE-FR-00004C   5044         line  220                  FR                 ensdorf-220   197.4
+11T0-0000-1866-E   3918         line  220      brauweiler-220          rommerskirchen-220   346.8
+11TD8L306------F   2737         line  220       vierraden-220                pasewalk-220   285.4
+10T-DE-FR-00003E   2727         line  220     eichstetten-220                          FR   293.4
+11TD2L0000002156   2678         line  220           siems-220                 luebeck-220   253.4
+11TD2T000000219L   2545  transformer  380           diele-380                   diele-220   467.6
+11T0-0000-1951-S   2469         line  220      st-barbara-220  y-mutterstadt-otterb-n-220   362.8
+11T0-0000-0003-J   2343  transformer  380          lubmin-380                  lubmin-220   315.2
+11T-D2-D7-00002F   2011         line  380    hanekenfaehr-380               doerpen-w-380  1451.3
+11TD8L301------I   1907         line  220         marzahn-220               wuhlheide-220   285.4
+kontek             1877      dc_link    0       bentwisch-380                         DK2   600.0
+11T0-0000-0267-A   1857         line  220      fuehlingen-220          rommerskirchen-220   362.8
+11T0-0000-0617-A   1682         line  380          gronau-380            hanekenfaehr-380  1451.3
+11T0-0000-0070-0   1647  transformer  380         emden-o-380                 emden-o-220   374.1
+11T0-0000-0306-W   1519         line  220    hanekenfaehr-220   y-hanekenfaehr-amelsb-220   346.8
+nordlink           1480      dc_link    0       wilster-w-380                         NO2  1400.0
+11T0-0000-0506-M   1276         line  220      st-barbara-220            uchtelfangen-220   344.1
+11TD2T000000172L   1255  transformer  380           siems-380                   siems-220   257.5
+11T0-0000-0966-F   1179         line  380         dollern-380            hamburg-nord-380  1453.1
+10T-AT-DE-000037   1157         line  220       pleinting-220                          AT   360.1
+11TD8T401THY12-2   1139  transformer  380          thyrow-380                  thyrow-220   279.8
+11T0-0000-1456-1   1026         line  220      schwelgern-220       y-walsum-walsum-n-220   186.7
+11T0-0000-1389-M    928         line  220  rommerskirchen-220               gohrpunkt-220   362.8
+11TD8L332-322--6    885         line  220    parchim-sued-220             wolmirstedt-220   240.1
+full-hours by kind/kv:
+dc_link-0           3469
+line-220           41247
+line-380            8728
+transformer-380     9321
+distinct elements ever full: 111 of 976
+congestion rent share top5/top20: 0.47 0.87
+hours where two lines hold >80% of rent: 788 ; >50%: 5528
+report: hours 6685 neutral in all zones 12
+      mean   50%    max
+                      hours    GWh
+BalticCable             350    8.1
+Berlin                 1126  121.5
+border:AT                 7    1.4
+border:CH                 2    0.5
+border:FR/Amprion       232   87.5
+border:FR/TransnetBW     63    5.6
+border:NL/Amprion         6    2.1
+border:SE4              688  120.5
+other internal          805  125.6
+hours only border: 414
+hours any internal: 1657
+only Berlin among internal 538
+other internal buses>0: 34
+bocklemuend-220    718
+bollenacker-220    181
+brauweiler-220     170
+bochum-220         103
+sechtem-220         94
+fuehlingen-220      55
+eula-220            37
+welper-220          34
+bayer-220           33
+siegburg-220        27
+ensdorf-220         23
+duennwald-220       22
+by month: {1: 362, 2: 300, 3: 277, 4: 96, 5: 64, 6: 51, 7: 65, 8: 21, 9: 46, 10: 146, 11: 234, 12: 409}
+by hour: {0: 33, 1: 39, 2: 42, 3: 41, 4: 39, 5: 34, 6: 34, 7: 57, 8: 111, 9: 149, 10: 176, 11: 222, 12: 189, 13: 137, 14: 123, 15: 121, 16: 117, 17: 117, 18: 90, 19: 63, 20: 39, 21: 35, 22: 30, 23: 33}
