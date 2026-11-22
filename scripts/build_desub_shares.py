@@ -9,9 +9,9 @@ region, the efficiency classes and weather factors of the 38-region network (dat
 data/weather/de38), and writes the share, weather and reporting files of
 `gridfee backcast` with one row or column per bus.
 
-Load and plants of a substation sit on one bus: its lowest voltage level that is
-connected (ASSUMPTION: the 110 kV grid below is fed from 220 kV where a substation
-has it). Tee points and the other voltage level carry nothing.
+Load stays on the lowest connected voltage bus (the 110 kV grid below is assumed
+to be fed from 220 kV where present). Plants use their documented onshore grid
+terminal in plant_connections.csv; unreviewed plants retain the lowest bus.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ from pathlib import Path
 import pandas as pd
 
 from gridfee.injections.demand import INDUSTRY_COLUMNS, SECTORS
+from gridfee.injections.plants import capacity_on_buses
 from gridfee.injections.weather import read_capacity_factors, write_capacity_factors
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +32,7 @@ WEATHER = ("wind_onshore", "wind_offshore", "solar")
 
 
 def injection_bus(buses: pd.DataFrame) -> pd.Series:
-    """Per substation, the bus that takes its load and plants."""
+    """Per substation, the bus that takes its load and unreviewed plants."""
     connected = buses[buses["connected"]].sort_values("voltage_kv")
     return connected.groupby("substation_id")["zone_id"].first()
 
@@ -43,6 +44,14 @@ def main() -> None:
     parser.add_argument("--load-shares", type=Path, default=DESUB / "load_shares.csv")
     parser.add_argument("--sector-demand", type=Path, default=DESUB / "sector_demand.csv")
     parser.add_argument("--capacity", type=Path, default=DESUB / "capacity_by_substation.csv")
+    parser.add_argument("--plants", type=Path, default=ROOT / "data/plants/plants_2023.csv")
+    parser.add_argument("--plant-placements", type=Path, default=DESUB / "plant_substations.csv")
+    parser.add_argument(
+        "--plant-connections",
+        type=Path,
+        default=DESUB / "plant_connections.csv",
+        help="Reviewed plant_id,zone_id connections; an empty table restores lowest-bus placement.",
+    )
     parser.add_argument("--region-shares", type=Path, default=DE38)
     parser.add_argument(
         "--capacity-factors",
@@ -87,12 +96,15 @@ def main() -> None:
     columns = [c for c in sectors.columns if c in SECTORS or c in INDUSTRY_COLUMNS]
     sectors.groupby("zone_id")[columns].sum().to_csv(args.out / "sector_demand.csv")
 
-    # Plants: MW per substation and technology, on the substation's bus.
+    # Plants: retain demand's bus only where no reviewed terminal is available.
     capacity = pd.read_csv(args.capacity, comment="#")
-    unknown = sorted(set(capacity["substation_id"]) - set(bus_of.index))
-    if unknown:
-        raise SystemExit(f"capacity on substations without a connected bus: {unknown}")
-    capacity["zone_id"] = capacity["substation_id"].map(bus_of)
+    capacity = capacity_on_buses(
+        capacity,
+        buses,
+        pd.read_csv(args.plants, comment="#"),
+        pd.read_csv(args.plant_placements, comment="#"),
+        pd.read_csv(args.plant_connections, comment="#"),
+    )
     mw = capacity.pivot_table(
         index="zone_id", columns="technology", values="capacity_mw", aggfunc="sum"
     )
