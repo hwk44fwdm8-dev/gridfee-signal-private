@@ -17,8 +17,9 @@ from gridfee.injections.plants import (
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from build_desub_shares import injection_bus, load_buses, on_load_buses  # noqa: E402
 from build_plant_table import CONNECTIONS, PLANT_LIST_POSITIONS, build_table, grid_connections  # noqa: E402
-from place_plants import place, with_plant_list_positions  # noqa: E402
+from place_plants import follow_located_blocks, place, plant_site, with_plant_list_positions  # noqa: E402
 
 PLANTS = ROOT / "data" / "plants" / "plants_2023.csv"
 DESUB = ROOT / "data" / "networks" / "desub"
@@ -354,3 +355,71 @@ def test_placement_files_are_what_the_script_builds_from_the_lists():
     assert list(built["substation_id"]) == list(stored["substation_id"])
     assert list(built["technology"]) == list(stored["technology"])
     assert built["capacity_mw"].to_numpy() == pytest.approx(stored["capacity_mw"], abs=1e-3)
+
+
+def blocks(rows):
+    columns = ["name", "technology", "capacity_mw", "district", "location_basis", "lat", "lon"]
+    frame = pd.DataFrame(rows, columns=columns)
+    frame.insert(0, "plant_id", [f"p{i}" for i in range(len(frame))])
+    return frame.assign(state="Land", zone_de22="z1")
+
+
+def test_a_large_unit_located_by_district_goes_where_its_plants_blocks_are():
+    frame = blocks(
+        [
+            ["Werk C", "lignite", 300.0, "Kreis A", "plant_list", 51.9, 8.0],
+            ["Werk Block 2", "lignite", 600.0, "Kreis A", "coordinates", 51.8, 8.0],
+            ["Werk F", "lignite", 1000.0, "Kreis A", "district", 50.1, 8.0],
+            ["Werk G", "gas", 400.0, "Kreis A", "district", 50.1, 8.0],
+            ["Werk H", "lignite", 500.0, "Kreis B", "district", 50.1, 8.0],
+            ["Werk K", "lignite", 50.0, "Kreis A", "district", 50.1, 8.0],
+            ["Anderes D", "lignite", 500.0, "Kreis A", "district", 50.1, 8.0],
+        ]
+    )
+    assert plant_site("Werk Block 2") == plant_site("Werk F") == "Werk"
+    placement = place(frame, SUBSTATIONS)
+    assert list(placement["substation_id"]) == ["B", "B", "B", "A", "A", "A", "A"]
+    assert list(placement["placement_basis"] == "same_plant") == [False] * 2 + [True] + [False] * 4
+    assert placement["distance_km"][2] == pytest.approx(distance_km(50.1, 8.0, 52.0, 8.0))
+    without = frame.drop(columns="location_basis")
+    assert list(place(without, SUBSTATIONS)["substation_id"]) == ["B", "B", "A", "A", "A", "A", "A"]
+    unchanged = follow_located_blocks(frame.iloc[:2], place(frame.iloc[:2], SUBSTATIONS))
+    assert list(unchanged["placement_basis"]) == ["nearest", "nearest"]
+
+
+def test_large_units_of_the_repository_follow_their_plant():
+    plants = pd.read_csv(PLANTS, comment="#", dtype={"ags": str}).set_index("plant_id")
+    placed = pd.read_csv(DESUB / "plant_substations.csv", comment="#").set_index("plant_id")
+    moved = placed[placed["placement_basis"] == "same_plant"]
+    assert sorted(plants.loc[moved.index, "name"]) == ["Neurath F", "Neurath G"]
+    others = plants.index[plants["name"].isin(["Neurath C", "Neurath D", "Neurath E"])]
+    assert set(moved["substation_id"]) == set(placed.loc[others, "substation_id"])
+    again = follow_located_blocks(plants.reset_index(), placed.reset_index())
+    assert list(again["substation_id"]) == list(placed["substation_id"])
+
+
+def test_load_is_split_over_the_connected_levels_and_plants_sit_on_the_lowest():
+    buses = pd.DataFrame(
+        [
+            ["a-380", "a", 380, True],
+            ["a-220", "a", 220, True],
+            ["b-380", "b", 380, True],
+            ["b-220", "b", 220, False],
+            ["c-220", "c", 220, True],
+        ],
+        columns=["zone_id", "substation_id", "voltage_kv", "connected"],
+    )
+    assert injection_bus(buses).to_dict() == {"a": "a-220", "b": "b-380", "c": "c-220"}
+    parts = load_buses(buses)
+    assert parts.groupby("substation_id")["part"].sum().to_dict() == {"a": 1.0, "b": 1.0, "c": 1.0}
+    load = pd.DataFrame(
+        {"population": [100.0, 30.0, 8.0], "cts": [10.0, 0.0, 4.0]}, index=list("abc")
+    )
+    on_buses = on_load_buses(load, parts)
+    assert on_buses["population"].to_dict() == {
+        "a-220": 50.0,
+        "a-380": 50.0,
+        "b-380": 30.0,
+        "c-220": 8.0,
+    }
+    assert on_buses.sum().to_dict() == load.sum().to_dict()

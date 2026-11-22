@@ -3,13 +3,14 @@
     python scripts/place_plants.py --network data/networks/desub
 
 Each plant goes to the nearest substation of substations.csv (rows of kind
-"substation"; tee points take no plants), whatever its voltage levels; offshore wind
-goes to the substation its cable ends at (grid_connection) where the plant table names
-one. Writes, into the
-network directory, plant_substations.csv (plant, substation, distance) and
-capacity_by_substation.csv (MW per substation and technology). A plant without a
-position goes to the substation that the located capacity of its technology in its
-zone (zone_de22, else all of Germany) mostly sits on. Method and limits: docs/DATA.md.
+"substation"; tee points take no plants), whatever its voltage levels; a unit of 100 MW
+or more located only by the centre of its district goes where the located blocks of its
+plant are; offshore wind goes to the substation its cable ends at (grid_connection)
+where the plant table names one. Writes, into the network directory,
+plant_substations.csv (plant, substation, distance) and capacity_by_substation.csv
+(MW per substation and technology). A plant without a position goes to the substation
+that the located capacity of its technology in its zone (zone_de22, else all of
+Germany) mostly sits on. Method and limits: docs/DATA.md.
 
 The plants with location_basis plant_list have no position in plants_2023.csv (their
 source states no licence); theirs are read from the file scripts/build_plant_table.py
@@ -19,6 +20,7 @@ writes beside the build (--positions), so that build has to have run on this mac
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -35,12 +37,55 @@ from gridfee.injections.plants import (
 ROOT = Path(__file__).resolve().parents[1]
 PLANTS = ROOT / "data" / "plants" / "plants_2023.csv"
 DESUB = ROOT / "data" / "networks" / "desub"
+LARGE_UNIT_MW = 100.0
+
+
+def plant_site(name: str) -> str:
+    """The name of a unit without its block: "Neurath F" and "Neurath Block 2" are "Neurath"."""
+    return re.sub(r"\s+(Block\s+)?[A-Z0-9]{1,2}$", "", str(name).strip())
+
+
+def follow_located_blocks(plants: pd.DataFrame, placement: pd.DataFrame) -> pd.DataFrame:
+    """Large units located by their district's centre go where their plant's other blocks are.
+
+    The other blocks are those of the same technology, district and name (without the
+    block) that have a position of their own; the unit takes the substation holding
+    most of their capacity, with ``placement_basis`` same_plant. Large is from
+    ``LARGE_UNIT_MW``: below it the names are too generic to tell plants apart.
+    """
+    if not {"name", "state", "district", "location_basis"} <= set(plants.columns):
+        return placement
+    keys = ["technology", "state", "district", "site"]
+    frame = plants.assign(
+        site=plants["name"].map(plant_site), substation_id=placement["substation_id"]
+    )
+    rough = (frame["location_basis"] == "district") & (frame["capacity_mw"] >= LARGE_UNIT_MW)
+    located = frame[~rough & frame["location_basis"].notna() & frame["substation_id"].notna()]
+    mw = located.groupby([*keys, "substation_id"])["capacity_mw"].sum().reset_index()
+    largest = mw.sort_values("capacity_mw").drop_duplicates(keys, keep="last")
+    found = frame.loc[rough, keys].merge(largest, on=keys, how="left")["substation_id"]
+    found.index = frame.index[rough]
+    move = found[found.notna() & (found != placement.loc[found.index, "substation_id"])]
+    placement = placement.copy()
+    placement.loc[move.index, "substation_id"] = move
+    placement.loc[move.index, "placement_basis"] = "same_plant"
+    return placement
 
 
 def place(plants: pd.DataFrame, substations: pd.DataFrame) -> pd.DataFrame:
     """``plant_id``, ``substation_id``, ``distance_km`` and ``placement_basis`` per plant."""
     placement = nearest_substation(plants, substations)
     placement["placement_basis"] = "nearest"
+    placement = follow_located_blocks(plants, placement)
+    moved = placement["placement_basis"] == "same_plant"
+    if moved.any():
+        sites = substations.set_index("substation_id").loc[placement.loc[moved, "substation_id"]]
+        placement.loc[moved, "distance_km"] = distance_km(
+            plants.loc[moved, "lat"].to_numpy(),
+            plants.loc[moved, "lon"].to_numpy(),
+            sites["lat"].to_numpy(),
+            sites["lon"].to_numpy(),
+        )
     if "grid_connection" in plants:
         connected = plants["grid_connection"].notna()
         sites = substations.set_index("substation_id")[["lat", "lon"]]
@@ -114,8 +159,9 @@ def main() -> None:
         args.network / "plant_substations.csv",
         [
             "The substation each plant is placed on, and how far away it is. placement_basis:",
-            "nearest, grid_connection (offshore wind: where its cable ends), or for plants",
-            "without a position largest_of_zone_de22 /",
+            "nearest, same_plant (a large unit located by its district: where the located blocks",
+            "of its plant are), grid_connection (offshore wind: where its cable ends), or for",
+            "plants without a position largest_of_zone_de22 /",
             "largest_of_technology (the substation with most of that technology's located",
             "capacity in the plant's zone, or in Germany).",
             *source,
