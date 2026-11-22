@@ -387,6 +387,20 @@ def test_a_large_unit_located_by_district_goes_where_its_plants_blocks_are():
     assert list(unchanged["placement_basis"]) == ["nearest", "nearest"]
 
 
+def test_small_units_located_by_district_do_not_say_where_their_plant_is():
+    frame = blocks(
+        [
+            ["Werk A", "lignite", 60.0, "Kreis A", "plant_list", 51.9, 8.0],
+            ["Werk B", "lignite", 90.0, "Kreis A", "district", 50.1, 8.0],
+            ["Werk C", "lignite", 90.0, "Kreis A", "district", 50.1, 8.0],
+            ["Werk D", "lignite", 500.0, "Kreis A", "district", 50.1, 8.0],
+        ]
+    )
+    placement = place(frame, SUBSTATIONS)
+    assert list(placement["substation_id"]) == ["B", "A", "A", "B"]
+    assert list(placement["placement_basis"]) == ["nearest", "nearest", "nearest", "same_plant"]
+
+
 def test_large_units_of_the_repository_follow_their_plant():
     plants = pd.read_csv(PLANTS, comment="#", dtype={"ags": str}).set_index("plant_id")
     placed = pd.read_csv(DESUB / "plant_substations.csv", comment="#").set_index("plant_id")

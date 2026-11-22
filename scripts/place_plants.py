@@ -59,8 +59,10 @@ def follow_located_blocks(plants: pd.DataFrame, placement: pd.DataFrame) -> pd.D
     frame = plants.assign(
         site=plants["name"].map(plant_site), substation_id=placement["substation_id"]
     )
-    rough = (frame["location_basis"] == "district") & (frame["capacity_mw"] >= LARGE_UNIT_MW)
-    located = frame[~rough & frame["location_basis"].notna() & frame["substation_id"].notna()]
+    by_district = frame["location_basis"] == "district"
+    rough = by_district & (frame["capacity_mw"] >= LARGE_UNIT_MW)
+    has_position = ~by_district & frame["location_basis"].notna()
+    located = frame[has_position & frame["substation_id"].notna()]
     mw = located.groupby([*keys, "substation_id"])["capacity_mw"].sum().reset_index()
     largest = mw.sort_values("capacity_mw").drop_duplicates(keys, keep="last")
     found = frame.loc[rough, keys].merge(largest, on=keys, how="left")["substation_id"]
