@@ -1,0 +1,62 @@
+{
+  "clipped_exchange.csv": {
+    "bytes": 641,
+    "sha256": "894b0b9cbac8241652b4094293708e339a5820da0026e36d60b5d716a9a58abe"
+  },
+  "dispatch_mw.csv": {
+    "bytes": 600519481,
+    "sha256": "658b0f96a8622086bf256fd3b98d6909f568466f5de10fc67cf08e74a40da621"
+  },
+  "fee_signal.csv": {
+    "bytes": 23021500,
+    "sha256": "af48007d3846c79ae79a2c382a4052001a27af8b504597b76060b1a38b93a77a"
+  },
+  "fee_signal_class.csv": {
+    "bytes": 10950578,
+    "sha256": "456d5f2ba50c7a463c139bd317624e4253859a3d541e32b4372bb3f0fda2c3f0"
+  },
+  "fee_signal_report.csv": {
+    "bytes": 1069633,
+    "sha256": "572d91ada7a14b054c156a292406102b9e2d68182e8e8a4fc6488a1d5d312ffe"
+  },
+  "fee_signal_report_class.csv": {
+    "bytes": 540631,
+    "sha256": "7337bc55d0b371e394054916212a888be6ae79bd64f15a50edbeb7418a9f05db"
+  },
+  "fee_signal_report_summary.csv": {
+    "bytes": 837,
+    "sha256": "1924f21770dd7ed167aa62c03ddafd82efb4a09aee82ca7baa1e631513af0496"
+  },
+  "fee_signal_summary.csv": {
+    "bytes": 22712,
+    "sha256": "ec3f4040204e8d7f8bc0ee1321fe57dad9f7460ffa28380766b261b3dc931fae"
+  },
+  "flows_mw.csv": {
+    "bytes": 156634345,
+    "sha256": "d464b5be84e6fbca860ca57ae4d52775309fb015123aef191a395a1af2ce759c"
+  },
+  "load_shedding_mw.csv": {
+    "bytes": 20497269,
+    "sha256": "0f26e13c743371181bd5bb35df12c0068b50c24a1fb8a113c79b387f23405fc2"
+  },
+  "nodal_prices.csv": {
+    "bytes": 78337441,
+    "sha256": "b6e3088442fd3b4a4e87afe5579f3708821f0d7541e1b69370be3af18980528d"
+  },
+  "ptdf.csv": {
+    "bytes": 11027687,
+    "sha256": "d186c475193c5f7eaf831dcd3f329871a4fce9fbe2bc6ec6aca36a99429587cd"
+  },
+  "shadow_prices.csv": {
+    "bytes": 38167935,
+    "sha256": "67409891256fac87ceeefcf1a6059476012f5e4bf0df19d379be112acd779db1"
+  },
+  "skipped_hours.csv": {
+    "bytes": 5,
+    "sha256": "cee757f12fdcafe6d4cc4de2ab4a8f39ac8300d6ac225a8788bb8441fe89f13c"
+  },
+  "unserved_load_hours.csv": {
+    "bytes": 2213334,
+    "sha256": "106ccf29874ea7366acb3aba1f13ed4102f7b8afb0dbac158c8ade3e95308ade"
+  }
+}

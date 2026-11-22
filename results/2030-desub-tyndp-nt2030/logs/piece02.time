@@ -1,0 +1,24 @@
+Command exited with non-zero status 1
+	Command being timed: "/home/ubuntu/repos/gridfee-signal-private-2030/.venv/bin/gridfee backcast --year 2030 --data /home/ubuntu/work/desub2030/run-296b0d4/raw2030 --network /home/ubuntu/work/desub2030/run-296b0d4/network --population-shares /home/ubuntu/work/desub2030/run-296b0d4/shares/population_shares.csv --capacity-shares /home/ubuntu/work/desub2030/run-296b0d4/shares/capacity_shares.csv --generation-shares /home/ubuntu/work/desub2030/run-296b0d4/shares/generation_shares.csv --generation-costs /home/ubuntu/repos/gridfee-signal-tyndp-converter/data/costs/generation_costs_2030.csv --plant-efficiency /home/ubuntu/work/desub2030/run-296b0d4/shares/plant_efficiency.csv --fuel-prices /home/ubuntu/repos/gridfee-signal-tyndp-converter/data/costs/fuel_prices_2030.csv --plant-window year --borders-by-tso --hours /home/ubuntu/work/desub2030/run-296b0d4/hours/02.csv --report-zones /home/ubuntu/work/desub2030/run-296b0d4/shares/report_zones.csv --report-weights /home/ubuntu/work/desub2030/run-296b0d4/shares/report_weights.csv --out /home/ubuntu/work/desub2030/run-296b0d4/piece02"
+	User time (seconds): 82.31
+	System time (seconds): 5.77
+	Percent of CPU this job got: 102%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:26.33
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 6323364
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2262506
+	Voluntary context switches: 3020
+	Involuntary context switches: 24051
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 564088
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1
