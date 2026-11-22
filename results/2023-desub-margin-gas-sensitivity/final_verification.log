@@ -1,0 +1,6 @@
+PASS: baseline: coverage, rent decomposition, price identity, hourly totals
+PASS: margin: coverage, rent decomposition, price identity, hourly totals
+PASS: gas: coverage, rent decomposition, price identity, hourly totals, observed-hourly gas cap
+PASS: both: coverage, rent decomposition, price identity, hourly totals, observed-hourly gas cap
+PASS: 1773 raw output hashes, gzip round trips, baseline dispatch reconstruction; largest file 69710278 bytes
+PASS: no raw redispatch export in results; observational-check failures remain explicitly reported

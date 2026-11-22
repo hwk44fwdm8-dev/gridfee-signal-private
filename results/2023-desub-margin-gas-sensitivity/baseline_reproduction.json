@@ -1,0 +1,38 @@
+{
+  "fee_signal": {
+    "rows": 200,
+    "columns": 501,
+    "maximum_absolute_difference": 2.8279600883251987e-12,
+    "mean_absolute_difference": 1.8872621626376128e-13
+  },
+  "flows_mw": {
+    "rows": 292,
+    "columns": 976,
+    "maximum_absolute_difference": 0.0,
+    "mean_absolute_difference": 0.0
+  },
+  "shadow_prices": {
+    "rows": 292,
+    "columns": 976,
+    "maximum_absolute_difference": 0.0,
+    "mean_absolute_difference": 0.0
+  },
+  "nodal_prices": {
+    "rows": 292,
+    "columns": 516,
+    "maximum_absolute_difference": 0.0,
+    "mean_absolute_difference": 0.0
+  },
+  "load_shedding_mw": {
+    "rows": 292,
+    "columns": 516,
+    "maximum_absolute_difference": 0.0,
+    "mean_absolute_difference": 0.0
+  },
+  "dispatch_mw": {
+    "rows": 292,
+    "columns": 4962,
+    "maximum_absolute_difference": 0.0,
+    "mean_absolute_difference": 0.0
+  }
+}

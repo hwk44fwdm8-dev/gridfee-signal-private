@@ -1,0 +1,49 @@
+WARNING BE: observed flow above the line capacity of 1000 MW in 131 hours (up to 1002 MW); cut to the capacity
+WARNING DK2: observed flow above the line capacity of 600 MW in 2271 hours (up to 1004 MW); cut to the capacity
+WARNING NO2: observed flow above the line capacity of 1400 MW in 1781 hours (up to 1442 MW); cut to the capacity
+WARNING SE4: observed flow above the line capacity of 600 MW in 3942 hours (up to 619 MW); cut to the capacity
+WARNING FR/TransnetBW: observed flow above the line capacity of 2103 MW in 1 hours (up to 2107 MW); cut to the capacity
+WARNING 4 hours left out because cross-border flows or national generation are missing
+/home/ubuntu/repos/gridfee-signal-private/.venv/lib/python3.12/site-packages/pypsa/network/io.py:2079: FutureWarning: pandas infers the `str` dtype for string data since its version 3.0. PyPSA still converts it back to numpy object dtype on import, but will keep it from PyPSA 2.0 on. Set `pypsa.options.api.legacy_string_dtype` explicitly to suppress this warning.
+  new_static = _coerce_string_dtypes(new_static)
+Running HiGHS 1.16.0 (git hash: f3f113d): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+/home/ubuntu/repos/gridfee-signal-private/src/gridfee/validation/checks.py:236: RuntimeWarning: invalid value encountered in scalar divide
+  abs(by_kind[fuel] - energy) / energy,
+Solved 292 hours on 516 zones and 976 lines. Hours with congestion: 292 between German zones, 219 on lines to neighbours. Hours with a fee signal other than neutral in any zone: 292 of 292 in the signal. Results in /home/ubuntu/work/desub_check/sensitivity/both/piece23/
+The lines are those of /home/ubuntu/work/desub_check/sensitivity/network_1.00; the header of its lines.csv says where their capacities and susceptances come from and what in them is an ASSUMPTION (docs/NETWORK.md).
+Wind and solar feed-in is split over the zones of each TSO zone hour by hour with the capacity factors in capacity_factors_2023.csv, built from weather data with a generic power curve (an ASSUMPTION, docs/DATA.md).
+Generation other than wind and solar is modelled per fuel and placed by each zone's share of the fuel's capacity (generation_shares.csv, from MaStR).
+nuclear, lignite, gas, hard_coal are dispatched by plant efficiency class (plant_efficiency.csv, a plant list of 2020) at fuel and CO2 cost divided by efficiency (generation_costs_2023.csv, monthly prices from fuel_prices_2023.csv); all ASSUMPTIONS, docs/DATA.md. Per fuel, the capacity available is its highest observed national output of the year, and its lowest observed output of the year runs at no cost. The observed output therefore bounds the modelled fuel mix; within those bounds the cost decides. Where SMARD's load, generation and cross-border flows do not balance in an hour, the difference is spread over the zones like demand. Not a market model.
+Observed cross-border flows are fixed per TSO zone and neighbour for CZ/50Hertz, CZ/TenneT, FR/Amprion, FR/TransnetBW, NL/Amprion, NL/TenneT: each of these borders carries the flow SMARD reports for it, instead of the model dividing the neighbour's flow over its lines.
+BE: the observed flow is above the 1,000 MW of line capacity in 131 hours (up to 1,002 MW) and was cut to it (0.1 GWh).
+DK2: the observed flow is above the 600 MW of line capacity in 2271 hours (up to 1,004 MW) and was cut to it (338.9 GWh).
+NO2: the observed flow is above the 1,400 MW of line capacity in 1781 hours (up to 1,442 MW) and was cut to it (10.5 GWh).
+SE4: the observed flow is above the 600 MW of line capacity in 3942 hours (up to 619 MW) and was cut to it (64.6 GWh).
+FR/TransnetBW: the observed flow is above the 2,103 MW of line capacity in 1 hours (up to 2,107 MW) and was cut to it (0.0 GWh).
+Validation: 12 of 13 checks passed; report in /home/ubuntu/work/desub_check/sensitivity/both/piece23/validation.md
+Error: validation failed for net export per neighbour (SE4)
+Command exited with non-zero status 1
+	Command being timed: "/home/ubuntu/repos/gridfee-signal-private/.venv/bin/gridfee backcast --year 2023 --data /home/ubuntu/work/desub_check/data/raw --network /home/ubuntu/work/desub_check/sensitivity/network_1.00 --population-shares /home/ubuntu/work/desub_check/shares/population_shares.csv --capacity-shares /home/ubuntu/work/desub_check/shares/capacity_shares.csv --capacity-factors /home/ubuntu/work/desub_check/shares/capacity_factors_2023.csv --generation-shares /home/ubuntu/work/desub_check/shares/generation_shares.csv --plant-efficiency /home/ubuntu/work/desub_check/shares/plant_efficiency.csv --report-zones /home/ubuntu/work/desub_check/shares/report_zones.csv --report-weights /home/ubuntu/work/desub_check/shares/report_weights.csv --generation-costs /home/ubuntu/repos/gridfee-signal-private/data/costs/generation_costs_2023.csv --fuel-prices /home/ubuntu/repos/gridfee-signal-private/data/costs/fuel_prices_2023.csv --plant-window year --borders-by-tso --hours /home/ubuntu/work/desub_check/sensitivity/hours/23.csv --out /home/ubuntu/work/desub_check/sensitivity/both/piece23 --cap-gas-to-observed"
+	User time (seconds): 75.78
+	System time (seconds): 6.30
+	Percent of CPU this job got: 101%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:20.65
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7034308
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2461002
+	Voluntary context switches: 2566
+	Involuntary context switches: 262
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 610024
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

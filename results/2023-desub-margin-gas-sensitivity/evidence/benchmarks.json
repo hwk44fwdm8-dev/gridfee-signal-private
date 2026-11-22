@@ -1,0 +1,31 @@
+{
+  "price_url": "https://www.smard.de/app/chart_data/4169/DE/index_hour.json",
+  "smard_full": {
+    "hours": 8760,
+    "mean": 95.17545205479452,
+    "min": -500.0,
+    "max": 524.27,
+    "negative_hours": 301
+  },
+  "smard_solved": {
+    "hours": 8756,
+    "mean": 95.15212083142987,
+    "min": -500.0,
+    "max": 524.27,
+    "negative_hours": 301
+  },
+  "smard_signal_hours": {
+    "hours": 6406,
+    "mean": 93.02808460817984,
+    "min": -6.2,
+    "max": 266.71,
+    "negative_hours": 58
+  },
+  "model_mean_minus_smard_solved": 25.400136532270196,
+  "model_mean_minus_smard_signal_hours": 12.045026957078196,
+  "hourly_correlation_all": 0.5186270764273467,
+  "hourly_correlation_signal_hours": 0.5755181206524302,
+  "observed_gas_twh": 51.089841,
+  "observed_hard_coal_twh": 39.75001275,
+  "observed_lignite_twh": 77.84405625
+}
