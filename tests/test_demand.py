@@ -275,11 +275,12 @@ def test_a_node_feeds_from_the_transformer_it_reaches_with_the_least_reactance()
     nodes = pd.DataFrame({"node": [1, 2, 3, 9], "lat": [50.0] * 4, "lon": [8.0, 8.1, 8.2, 9.0]})
     lines = pd.DataFrame({"node0": [1, 2, 2, 3], "node1": [2, 3, 3, 4], "x": [1.0, 5.0, 9.0, 1.0]})
     feeders = pd.DataFrame({"node": [1, 4], "lat": [50.0, 51.0], "lon": [8.0, 8.3]})
-    fed = feed_points(nodes, lines, feeders).set_index("node")
+    fed = feed_points(nodes, lines, feeders)
     # Node 2 is 1 ohm from the transformer at node 1 and 6 from the one at node 4; node 9
     # has no line and is left out.
-    assert list(fed.index) == [1, 2, 3]
-    assert list(fed["feed_lat"]) == [50.0, 50.0, 51.0]
+    assert list(fed["node"]) == [1, 1, 2, 2, 3, 3]
+    assert list(fed["feed_lat"]) == [50.0, 51.0, 50.0, 51.0, 51.0, 50.0]
+    assert list(fed["reactance"]) == [0.0, 7.0, 1.0, 6.0, 1.0, 6.0]
     with pytest.raises(DemandError, match="reactance"):
         feed_points(nodes, lines.assign(x=0.0), feeders)
 
@@ -304,13 +305,61 @@ def test_cells_follow_their_110kv_node_not_the_nearest_substation() -> None:
         }
     )
     nodes = pd.DataFrame(
-        {"node": [1, 3], "lat": [50.0, 50.0], "lon": [8.0, 8.2], "feed_lat": 51.0, "feed_lon": 8.3}
+        {
+            "node": [1, 1, 3],
+            "lat": [50.0, 50.0, 50.0],
+            "lon": [8.0, 8.0, 8.2],
+            "feed_lat": [51.0, 50.0, 51.0],
+            "feed_lon": [8.3, 8.2, 8.3],
+            "reactance": [1.0, 4.0, 2.0],
+        }
     )
     placed = place_through_grid(cells, substations, nodes).set_index("substation_id")
     assert list(placed.loc["near", SECTORS]) == [0.0, 0.0, 0.0]
     assert list(placed.loc["far_a", SECTORS]) == [1.5, 2.0, 5.0]
     assert list(placed.loc["far_b", SECTORS]) == [1.5, 2.0, 5.0]
     assert placed["load_share"].sum() == pytest.approx(1.0)
+
+
+def test_a_substation_above_its_limit_passes_a_node_on() -> None:
+    cells = pd.DataFrame(
+        {
+            "lon": [8.0, 8.2],
+            "lat": [50.0, 50.0],
+            "households": [6.0, 3.0],
+            "cts": [0.0, 0.0],
+            "industry": [0.0, 0.0],
+        }
+    )
+    substations = pd.DataFrame(
+        {
+            "substation_id": ["small", "large"],
+            "tso": ["T"] * 2,
+            "nuts2": ["DE71"] * 2,
+            "lat": [50.0, 51.0],
+            "lon": [8.2, 8.3],
+        }
+    )
+    nodes = pd.DataFrame(
+        {
+            "node": [1, 1, 3, 3],
+            "lat": [50.0, 50.0, 50.0, 50.0],
+            "lon": [8.0, 8.0, 8.2, 8.2],
+            "feed_lat": [50.0, 51.0, 50.0, 51.0],
+            "feed_lon": [8.2, 8.3, 8.2, 8.3],
+            "reactance": [1.0, 2.0, 0.0, 9.0],
+        }
+    )
+
+    def households(limits: pd.Series | None) -> list[float]:
+        placed = place_through_grid(cells, substations, nodes, limits=limits)
+        return list(placed.set_index("substation_id").loc[["small", "large"], "households"])
+
+    assert households(None) == [9.0, 0.0]
+    # Node 1 loses 1 ohm by moving, node 3 would lose 9.
+    assert households(pd.Series({"small": 5.0, "large": 100.0})) == [3.0, 6.0]
+    # Nowhere to go: the substation keeps its load.
+    assert households(pd.Series({"small": 5.0, "large": 1.0})) == [9.0, 0.0]
 
 
 def test_listed_plants_take_their_use_out_of_their_district_and_branch() -> None:

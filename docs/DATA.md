@@ -324,7 +324,7 @@ python scripts/build_sector_demand.py
 | Industry: grid draw and branches | DemandRegio, table 25: use, grid draw and own generation per district and 29 branches (WZ 2008), 2017 | industry 183.7 TWh from the grid (56.8 TWh generated on site) |
 | Large plants | sEEnergies industrial sites (D5.1, CC BY 4.0): 316 German plants (314 placed) of paper, refineries, chemicals, non-metallic minerals and metals with their electricity use | 28.1 of the 183.7 TWh sit at the plant's own position |
 | Place the rest inside a municipality | 1 km population cells, municipal boundaries (BKG VG250 of 2019, 2015, 2010) | MWh per cell |
-| Cell to substation | the 110 kV grid of eGon2035 (Open Energy Platform, fetched at build time, not included): a cell goes to its nearest 110 kV load node and from there to the transformer to 220 or 380 kV that the node reaches with the least reactance, and to the substation nearest to that transformer | MWh per substation; 68 of 373 substations carry none |
+| Cell to substation | the 110 kV grid of eGon2035 (Open Energy Platform, fetched at build time, not included): a cell goes to its nearest 110 kV load node and from there to the transformer to 220 or 380 kV that the node reaches with the least reactance, and to the substation nearest to that transformer | MWh per substation; 69 of 373 substations carry none |
 
 - **Hourly shape.** Households and cts follow the standard load profiles H0 and G0
   (`data/demand/profile_tables.csv`: season, day type, local hour; H0 with its seasonal
@@ -370,6 +370,20 @@ python scripts/build_sector_demand.py
   region" (`--grid-110kv none`); nearest without the region limit (0.54) and splits
   over the two or three nearest (0.52 to 0.53) are no better. The 0.83 flatters the
   rule, which uses the grid it is checked against; the backcast is its test.
+- **What a substation can supply** limits the rule above: a substation's mean load is
+  at most half of the limits of its circuits to other substations (`--circuit-share`,
+  limits after the 0.7 margin, from the network's `lines.csv`). ASSUMPTION: half,
+  which leaves room for the peak over the mean and for flows passing through. Above
+  it, the 110 kV node that loses least in reactance moves to another substation it
+  reaches. Without the limit FWH-S (Farbwerke Höchst Süd, two 220 kV circuits of
+  147 MW) gets 914 MW on average. Bollenacker and Karlsruhe West stay above the
+  limit: their nodes reach no substation with room.
+- **2023 check, two 12-day pieces (Jan 13 to 25, Feb 6 to 18).** Unserved load with
+  the nearest-substation rule 81.6 and 107.3 GWh, with this rule 108.5 and 153.5 GWh
+  (without the limit 196.6 and 244.1). The difference is Bollenacker (4.1 -> 33.2 and
+  11.2 -> 63.9 GWh), which gets 384 MW instead of 112 MW; Berlin (Wuhlheide 4.7 -> 0)
+  and Köln's Bocklemünd (11.6 -> 6.5) are better. Full elements per hour: 15.5 -> 17.0
+  and 15.2 -> 17.6.
 - The spatial pattern and the branch mix are those of 2017. Nothing in it is measured
   per substation, and no measured regional demand of 2023 or later was found.
 - SMARD's load is taken to exclude what industry generates for itself, which is why

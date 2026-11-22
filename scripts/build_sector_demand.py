@@ -67,6 +67,8 @@ OEP_TABLES = {
     "load": "edut_00_067",
     "transformer": "edut_00_074",
 }
+# The circuits of the substation network with their limits (JAO's, after the 0.7 margin).
+NETWORK_LINES = ROOT / "results" / "2023-desub-population" / "inputs" / "network" / "lines.csv"
 BRANCH_OF_SITE = {
     "Paper and printing": 17,
     "Refineries": 19,
@@ -188,10 +190,24 @@ def grid_110kv(source: str) -> pd.DataFrame:
     )
     fed = feed_points(nodes, lines, feeders)
     print(
-        f"110 kV grid: {len(fed)} of {len(nodes)} load nodes reach "
+        f"110 kV grid: {fed['node'].nunique()} of {len(nodes)} load nodes reach "
         f"one of {len(feeders)} transformers"
     )
     return fed
+
+
+def supply_limits(lines: Path, share: float) -> pd.Series:
+    """MWh a year a substation can supply: ``share`` of the limits of its circuits.
+
+    Its circuits are the lines to other substations; transformers between its own
+    voltage levels do not count.
+    """
+    circuits = pd.read_csv(lines, comment="#")
+    ends = circuits[["from_zone", "to_zone"]].apply(lambda bus: bus.str.rsplit("-", n=1).str[0])
+    outward = circuits[ends["from_zone"] != ends["to_zone"]]
+    at = pd.concat([ends.loc[outward.index, "from_zone"], ends.loc[outward.index, "to_zone"]])
+    mw = pd.concat([outward["capacity_mw"], outward["capacity_mw"]]).groupby(at.to_numpy()).sum()
+    return mw * share * 8760.0
 
 
 def site_cells(sites: pd.DataFrame) -> pd.DataFrame:
@@ -304,6 +320,13 @@ def main() -> None:
         help="URL or path ({table}) of eGon2035's bus, line, load and transformer tables; "
         "'none' gives every cell to the nearest substation of its NUTS2 region instead.",
     )
+    parser.add_argument("--network-lines", type=Path, default=NETWORK_LINES)
+    parser.add_argument(
+        "--circuit-share",
+        type=float,
+        default=0.5,
+        help="A substation's mean load is at most this share of its circuits' limits; 0: no limit.",
+    )
     parser.add_argument("--h0", default=TEMPORAL.format(id=23, year=PROFILE_YEAR))
     parser.add_argument("--g0", default=TEMPORAL.format(id=22, year=PROFILE_YEAR))
     parser.add_argument("--substations", type=Path, default=DESUB / "substations.csv")
@@ -336,7 +359,16 @@ def main() -> None:
     if args.grid_110kv == "none":
         placed = place_on_substations(spread, substations, COLUMNS)
     else:
-        placed = place_through_grid(spread, substations, grid_110kv(args.grid_110kv), COLUMNS)
+        limits = None
+        if args.circuit_share > 0:
+            limits = supply_limits(args.network_lines, args.circuit_share)
+        placed = place_through_grid(
+            spread, substations, grid_110kv(args.grid_110kv), COLUMNS, limits
+        )
+        if limits is not None:
+            use = placed.set_index("substation_id")[SECTORS].sum(axis=1)
+            above = use[use > limits.reindex(use.index).fillna(np.inf) * (1 + 1e-9)]
+            print(f"above their limit: {', '.join(above.index) or 'none'}")
     print(f"{(placed['load_share'] > 0).sum()} of {len(placed)} substations carry demand")
     placed[INDUSTRY_COLUMNS] = placed[INDUSTRY_COLUMNS].round(0)
     placed["industry"] = placed[INDUSTRY_COLUMNS].sum(axis=1)
@@ -376,6 +408,15 @@ def main() -> None:
                     "with the least reactance in the grid model of eGon2035 (Open Energy",
                     "Platform, eTraGo input; no eGon data is included); substations that",
                     "no 110 kV node feeds from carry no demand.",
+                    *(
+                        [
+                            "ASSUMPTION: a substation's mean load is at most "
+                            f"{args.circuit_share:g} of the limits",
+                            "of its circuits; above it, 110 kV nodes move to the next substation.",
+                        ]
+                        if args.circuit_share > 0
+                        else []
+                    ),
                 ]
             ),
             "ASSUMPTION: the municipal table's sector 2 is industry and 3 commerce (its",

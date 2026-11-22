@@ -339,9 +339,10 @@ def feed_points(nodes: pd.DataFrame, lines: pd.DataFrame, feeders: pd.DataFrame)
     ``nodes`` (``node``, ``lat``, ``lon``) are the 110 kV nodes that carry load, ``lines``
     (``node0``, ``node1``, ``x``) the 110 kV lines with their reactance, ``feeders``
     (``node``, ``lat``, ``lon``) the 110 kV side of every transformer to 220 or 380 kV
-    with the position of its other side. A node feeds from the transformer it reaches
-    with the least reactance; nodes that reach none are left out. Returns ``nodes`` with
-    ``feed_lat`` and ``feed_lon``.
+    with the position of its other side. Returns one row per node and transformer
+    position it reaches: the node's columns, ``feed_lat``, ``feed_lon`` and
+    ``reactance``, the least over the lines between them, nearest first. Nodes that
+    reach no transformer are left out.
     """
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
@@ -355,18 +356,18 @@ def feed_points(nodes: pd.DataFrame, lines: pd.DataFrame, feeders: pd.DataFrame)
         (ends["x"], (known.get_indexer(ends["a"]), known.get_indexer(ends["b"]))),
         shape=(len(known), len(known)),
     )
-    at = feeders.drop_duplicates("node").set_index("node")
-    _, _, source = dijkstra(
-        graph,
-        directed=False,
-        indices=known.get_indexer(at.index),
-        min_only=True,
-        return_predecessors=True,
+    at = feeders.drop_duplicates("node").reset_index(drop=True)
+    wanted = nodes[nodes["node"].isin(known)]
+    reactance = dijkstra(graph, directed=False, indices=known.get_indexer(at["node"]))
+    reactance = reactance[:, known.get_indexer(wanted["node"])]
+    feeder, node = np.nonzero(np.isfinite(reactance))
+    options = wanted.iloc[node].assign(
+        feed_lat=at["lat"].to_numpy()[feeder],
+        feed_lon=at["lon"].to_numpy()[feeder],
+        reactance=reactance[feeder, node],
     )
-    reached = pd.Series(source, index=known).reindex(nodes["node"])
-    fed = nodes[(reached >= 0).to_numpy()]
-    feeder = at.loc[known[reached[reached >= 0].astype(int)]]
-    return fed.assign(feed_lat=feeder["lat"].to_numpy(), feed_lon=feeder["lon"].to_numpy())
+    options = options.groupby(["node", "feed_lat", "feed_lon"], as_index=False).min()
+    return options.sort_values(["node", "reactance"], kind="stable").reset_index(drop=True)
 
 
 def place_through_grid(
@@ -374,24 +375,44 @@ def place_through_grid(
     substations: pd.DataFrame,
     nodes: pd.DataFrame,
     columns: Sequence[str] = SECTORS,
+    limits: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Annual MWh per sector and substation, each cell by the 110 kV grid above it.
 
-    A cell goes to the nearest of ``nodes`` (``feed_points``) and with it to the
-    substation nearest to where that node reaches the transmission grid; substations at
-    one position share equally. A substation no node feeds from gets nothing: the
-    nearest substation to a town need not be the one that supplies it. The table is
-    that of ``place_on_substations``.
+    A cell goes to the nearest node of ``nodes`` (``feed_points``) and with it to the
+    substation nearest to where that node reaches the transmission grid with the least
+    reactance; substations at one position share equally. A substation no node feeds
+    from gets nothing: the nearest substation to a town need not be the one that
+    supplies it.
+
+    ``limits`` (MWh a year by ``substation_id``) is what a substation can supply. While
+    one is above its limit, the node that loses least by it (in reactance) moves to
+    another substation it reaches that stays within its own limit; a substation none of
+    whose nodes can move keeps what it has. The table is that of
+    ``place_on_substations``.
     """
     sites = substations[["lat", "lon"]].drop_duplicates()
-    feeds = nodes[["feed_lat", "feed_lon"]].set_axis(["lat", "lon"], axis=1)
-    site_of_node = _nearest(feeds, sites)
-    node_of_cell = np.concatenate(
-        [_nearest(cells.iloc[i : i + 2000], nodes) for i in range(0, len(cells), 2000)]
-    )
-    at_site = cells[list(columns)].groupby(site_of_node[node_of_cell]).sum()
-    at_site = at_site.reindex(range(len(sites)), fill_value=0.0)
     site = substations.merge(sites.assign(site=range(len(sites))), on=["lat", "lon"])
+    feeds = nodes[["feed_lat", "feed_lon"]].set_axis(["lat", "lon"], axis=1)
+    options = nodes.assign(site=_nearest(feeds, sites))
+    options = options.sort_values(["node", "reactance"], kind="stable")
+    options = options.drop_duplicates(["node", "site"])
+    first = options.drop_duplicates("node").reset_index(drop=True)
+    node_of_cell = np.concatenate(
+        [_nearest(cells.iloc[i : i + 2000], first) for i in range(0, len(cells), 2000)]
+    )
+    at_node = cells[list(columns)].groupby(first["node"].to_numpy()[node_of_cell]).sum()
+    site_of_node = first.set_index("node")["site"]
+    if limits is not None:
+        room = site.assign(limit=site["substation_id"].map(limits).fillna(np.inf).to_numpy())
+        site_of_node = _within_limits(
+            site_of_node,
+            at_node[SECTORS].sum(axis=1),
+            options[options["node"].isin(at_node.index)],
+            room.groupby("site")["limit"].sum(),
+        )
+    at_site = at_node.groupby(site_of_node.reindex(at_node.index).to_numpy()).sum()
+    at_site = at_site.reindex(range(len(sites)), fill_value=0.0)
     sharing = site.groupby("site")["site"].transform("size").to_numpy()
     placed = pd.DataFrame(
         at_site.loc[site["site"]].to_numpy() / sharing[:, None],
@@ -399,6 +420,38 @@ def place_through_grid(
         columns=list(columns),
     ).reindex(substations["substation_id"])
     return _placed_table(placed, substations, columns)
+
+
+def _within_limits(
+    site_of_node: pd.Series, load: pd.Series, options: pd.DataFrame, limit: pd.Series
+) -> pd.Series:
+    """``site_of_node`` with nodes moved until no site that can shed a node is above its limit."""
+    site_of_node = site_of_node.copy()
+    at_site = (
+        load.groupby(site_of_node.reindex(load.index)).sum().reindex(limit.index, fill_value=0)
+    )
+    reactance = options.set_index(["node", "site"])["reactance"]
+    stuck: set[int] = set()
+    while True:
+        over = (at_site / limit).drop(index=list(stuck))
+        over = over[over > 1]
+        if over.empty:
+            return site_of_node
+        full = over.idxmax()
+        here = site_of_node.index[(site_of_node == full).to_numpy()].intersection(load.index)
+        moves = options[options["node"].isin(here) & (options["site"] != full)]
+        moves = moves.assign(mwh=moves["node"].map(load).to_numpy())
+        moves = moves[moves["mwh"] > 0]
+        after = moves["site"].map(at_site).to_numpy() + moves["mwh"].to_numpy()
+        moves = moves[after <= moves["site"].map(limit).to_numpy()]
+        if moves.empty:
+            stuck.add(full)
+            continue
+        now = reactance.reindex(pd.MultiIndex.from_arrays([moves["node"], [full] * len(moves)]))
+        best = moves.iloc[int(np.argmin(moves["reactance"].to_numpy() - now.to_numpy()))]
+        site_of_node[best["node"]] = best["site"]
+        at_site[full] -= best["mwh"]
+        at_site[best["site"]] += best["mwh"]
 
 
 def _placed_table(
