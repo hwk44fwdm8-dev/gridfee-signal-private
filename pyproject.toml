@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gridfee-signal"
+version = "0.1.0"
+description = "Open-source congestion-based grid fee signals for battery storage in Germany"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "pypsa>=1.4,<2",
+    "highspy>=1.7",
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "pydantic>=2.6",
+    "typer>=0.12",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "pyarrow>=15", "matplotlib>=3.8"]
+parquet = ["pyarrow>=15"]
+# For `gridfee plot` only.
+plots = ["matplotlib>=3.8"]
+# For the local Streamlit results viewer only.
+viewer = ["streamlit>=1.53,<2", "altair>=5,<7", "pyarrow>=15"]
+# For scripts/derive_de22_network.py, derive_de38_network.py and build_population_grid.py only.
+derive = ["geopandas>=1.0", "openpyxl>=3.1"]
+# For scripts/build_capacity_factors.py only.
+weather = ["geopandas>=1.0", "xarray>=2024.1", "zarr>=2.17", "gcsfs>=2024.1"]
+
+[project.scripts]
+gridfee = "gridfee.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gridfee"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+# typer declares options as call defaults
+ignore = ["B008"]
