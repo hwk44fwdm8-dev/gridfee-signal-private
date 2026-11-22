@@ -308,8 +308,49 @@ def move_to_sites(branches: pd.DataFrame, sites: pd.DataFrame) -> tuple[pd.DataF
     return placed.drop(columns=["moved", "listed"]), out.drop(columns=["moved", "listed"])
 
 
+def _within_limits(
+    cells: pd.DataFrame, sites: pd.DataFrame, nearest: np.ndarray, limit: pd.Series
+) -> np.ndarray:
+    """``nearest`` with cells passed on while a position that can pass one on is above its limit."""
+    nearest = np.array(nearest)
+    mwh = cells[SECTORS].sum(axis=1).to_numpy()
+    cap = limit.reindex(range(len(sites))).to_numpy()
+    x = np.radians(cells["lon"].to_numpy())[:, None] - np.radians(sites["lon"].to_numpy())
+    x = x * np.cos(np.radians(cells["lat"].to_numpy()))[:, None]
+    y = np.radians(cells["lat"].to_numpy())[:, None] - np.radians(sites["lat"].to_numpy())
+    distance = np.hypot(x, y)
+    stuck: set[int] = set()
+    while True:
+        at_site = np.bincount(nearest, weights=mwh, minlength=len(sites))
+        over = [site for site in np.argsort(cap - at_site) if site not in stuck]
+        if not over or at_site[over[0]] <= cap[over[0]]:
+            return nearest
+        full = over[0]
+        here = np.flatnonzero((nearest == full) & (mwh > 0))
+        further = distance[here] - distance[here][:, [full]]
+        further[:, at_site >= cap] = np.inf
+        to = further.argmin(axis=1)
+        moved = False
+        for cell in np.argsort(further[np.arange(len(here)), to], kind="stable"):
+            if at_site[full] <= cap[full]:
+                break
+            if not np.isfinite(further[cell, to[cell]]):
+                break
+            if at_site[to[cell]] + mwh[here[cell]] > cap[to[cell]]:
+                continue
+            nearest[here[cell]] = to[cell]
+            at_site[full] -= mwh[here[cell]]
+            at_site[to[cell]] += mwh[here[cell]]
+            moved = True
+        if not moved:
+            stuck.add(full)
+
+
 def place_on_substations(
-    cells: pd.DataFrame, substations: pd.DataFrame, columns: Sequence[str] = SECTORS
+    cells: pd.DataFrame,
+    substations: pd.DataFrame,
+    columns: Sequence[str] = SECTORS,
+    limits: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Annual MWh per sector and substation: every cell goes to the nearest one.
 
@@ -317,6 +358,11 @@ def place_on_substations(
     ``substations`` (``substation_id``, ``tso``, ``nuts2``, ``lat``, ``lon``) in the
     cell's own NUTS2 region; substations at one position share its cells equally.
     ``load_share`` is the substation's share of the annual use of the ``SECTORS``.
+
+    ``limits`` (MWh a year by ``substation_id``) is what a substation can supply. A
+    position above the limit of its substations passes cells on to the next position
+    of the region that stays within its own, those first that go the least further;
+    one whose region has no room keeps what it has.
     """
     without = sorted(set(cells["nuts2"]) - set(substations["nuts2"]))
     if without:
@@ -325,7 +371,14 @@ def place_on_substations(
     for region, part in cells.groupby("nuts2"):
         local = substations[substations["nuts2"] == region]
         sites = local[["lat", "lon"]].drop_duplicates()
-        at_site = part[list(columns)].groupby(_nearest(part, sites)).sum()
+        nearest = _nearest(part, sites)
+        if limits is not None:
+            room = limits.reindex(local["substation_id"]).fillna(np.inf)
+            room = room.groupby(
+                local.merge(sites.assign(site=range(len(sites))))["site"].to_numpy()
+            )
+            nearest = _within_limits(part, sites, nearest, room.sum())
+        at_site = part[list(columns)].groupby(nearest).sum()
         at_site = at_site.reindex(range(len(sites)), fill_value=0.0)
         site = local.merge(sites.assign(site=range(len(sites))), on=["lat", "lon"])
         sharing = site.groupby("site")["site"].transform("size").to_numpy()

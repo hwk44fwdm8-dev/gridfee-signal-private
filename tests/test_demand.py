@@ -266,9 +266,10 @@ def test_shipped_sector_demand_covers_every_substation() -> None:
     # Chemicals and metals run around the clock: more than half of industry's grid draw.
     assert 0.5 < placed[CONTINUOUS].sum() / placed["industry"].sum() < 0.6
     population = pd.read_csv(DESUB / "load_shares.csv", comment="#").set_index("substation_id")
-    households = placed.set_index("substation_id")["households"]
-    per_head = households / population["population"].reindex(households.index)
-    assert per_head[population["population"] > 50_000].between(1.2, 2.0).all()
+    # Cells may pass from a substation above its limit to another one of the region.
+    households = placed.groupby("nuts2")["households"].sum()
+    people = population["population"].groupby(substations.set_index("substation_id")["nuts2"]).sum()
+    assert (households / people).between(1.2, 2.0).all()
 
 
 def test_listed_plants_take_their_use_out_of_their_district_and_branch() -> None:
@@ -302,3 +303,37 @@ def test_sites_need_unique_branches_and_positive_use() -> None:
         move_to_sites(branches, sites)
     with pytest.raises(DemandError, match="negative"):
         move_to_sites(branches.iloc[:1], sites.assign(mwh=-1.0))
+
+
+def test_a_position_above_its_limit_passes_cells_on() -> None:
+    cells = pd.DataFrame(
+        {
+            "lon": [8.0, 8.1, 8.2],
+            "lat": [50.0, 50.0, 50.0],
+            "nuts2": ["DE71"] * 3,
+            "households": [4.0, 3.0, 2.0],
+            "cts": [0.0, 0.0, 0.0],
+            "industry": [0.0, 0.0, 0.0],
+        }
+    )
+    substations = pd.DataFrame(
+        {
+            "substation_id": ["west", "east"],
+            "tso": ["T"] * 2,
+            "nuts2": ["DE71"] * 2,
+            "lat": [50.0, 50.0],
+            "lon": [8.0, 8.5],
+        }
+    )
+
+    def households(limits: pd.Series | None) -> list[float]:
+        placed = place_on_substations(cells, substations, limits=limits)
+        return list(placed.set_index("substation_id").loc[["west", "east"], "households"])
+
+    assert households(None) == [9.0, 0.0]
+    # The cell at 8.2 goes the least further, then the one at 8.1.
+    assert households(pd.Series({"west": 8.0, "east": 100.0})) == [7.0, 2.0]
+    assert households(pd.Series({"west": 5.0, "east": 100.0})) == [4.0, 5.0]
+    # A substation without a limit takes what is passed on; one without room takes nothing.
+    assert households(pd.Series({"west": 5.0})) == [4.0, 5.0]
+    assert households(pd.Series({"west": 5.0, "east": 1.0})) == [9.0, 0.0]
