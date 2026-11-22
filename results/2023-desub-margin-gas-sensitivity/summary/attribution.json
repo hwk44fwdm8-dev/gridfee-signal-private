@@ -1,0 +1,80 @@
+{
+  "spatial_span": {
+    "benchmark": 35.0,
+    "baseline_excess": 104.58270658144681,
+    "values": {
+      "baseline": 139.5827065814468,
+      "margin": 112.44964015037473,
+      "gas": 147.09263193255228,
+      "both": 109.8385110162876
+    },
+    "reductions": {
+      "A_alone": 27.13306643107208,
+      "B_alone": -7.5099253511054656,
+      "both": 29.744195565159217,
+      "A_shapley": 32.19359367366838,
+      "B_shapley": -2.4493981085091647,
+      "interaction_removal": 10.121054485192587
+    },
+    "share_of_excess_removed": {
+      "A_alone": 0.2594412338137512,
+      "B_alone": -0.07180848150317179,
+      "both": 0.2844083552379194,
+      "A_shapley": 0.30782903527742117,
+      "B_shapley": -0.023420680039501797,
+      "interaction_removal": 0.09677560292733983
+    }
+  },
+  "congestion_rent_eur": {
+    "benchmark": 3300000000.0,
+    "baseline_excess": 7634480688.851501,
+    "values": {
+      "baseline": 10934480688.851501,
+      "margin": 4184580278.9410734,
+      "gas": 13053358896.979624,
+      "both": 4756239127.2472725
+    },
+    "reductions": {
+      "A_alone": 6749900409.910428,
+      "B_alone": -2118878208.1281223,
+      "both": 6178241561.604229,
+      "A_shapley": 7523510089.82139,
+      "B_shapley": -1345268528.2171607,
+      "interaction_removal": 1547219359.8219223
+    },
+    "share_of_excess_removed": {
+      "A_alone": 0.8841335363867237,
+      "B_alone": -0.27754058127650816,
+      "both": 0.8092549858206082,
+      "A_shapley": 0.98546455174192,
+      "B_shapley": -0.17620956592131182,
+      "interaction_removal": 0.2026620307103926
+    }
+  },
+  "common_hour_spatial_span": {
+    "benchmark": 35.0,
+    "baseline_excess": 106.90371263282054,
+    "values": {
+      "baseline": 141.90371263282054,
+      "margin": 113.80739434160112,
+      "gas": 146.4509861792396,
+      "both": 113.08248924320101
+    },
+    "reductions": {
+      "A_alone": 28.09631829121942,
+      "B_alone": -4.5472735464190635,
+      "both": 28.821223389619533,
+      "A_shapley": 30.732407613629007,
+      "B_shapley": -1.9111842240094745,
+      "interaction_removal": 5.272178644819178
+    },
+    "share_of_excess_removed": {
+      "A_alone": 0.26281891993518625,
+      "B_alone": -0.042536161134435695,
+      "both": 0.2695998359627701,
+      "A_shapley": 0.287477458516196,
+      "B_shapley": -0.017877622553425905,
+      "interaction_removal": 0.04931707716201958
+    }
+  }
+}

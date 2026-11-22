@@ -1,0 +1,34 @@
+{
+  "/home/ubuntu/attachments/c479dd45-e796-4110-9751-a342e27624f5/desub_2023_population.tar.gz": {
+    "bytes": 339052658,
+    "sha256": "ff91226bae95c3b54bc3ff0b2b1c8be965bfceb9e793c0fd70895c005b01c276"
+  },
+  "/home/ubuntu/attachments/1483a08b-9e10-4289-9b60-68f848004cf4/desub_network_and_inputs.tar.gz": {
+    "bytes": 9338133,
+    "sha256": "5d6e237328d278ef104d988a37f29bc40f5a48d8fea0320dd696b07adf22c57c"
+  },
+  "/home/ubuntu/attachments/1da27eb4-969e-40c3-8f20-3c88c1a3b3fd/smard_cache_2023.tar.gz": {
+    "bytes": 1360977,
+    "sha256": "cbfcecbc23f9622944b617bf03cfe24fd78be366acf27fda5971f6b170eba5b5"
+  },
+  "/home/ubuntu/attachments/5842a945-8322-40fd-ac10-4d802ba53bf0/backcast_command.txt": {
+    "bytes": 1334,
+    "sha256": "46e01d14c7f1cde228b6eb9b79c299b9d9959f3d84528ba4c2fd536a505415f3"
+  },
+  "/home/ubuntu/repos/gridfee-signal-private/data/redispatch/plants_2023.csv": {
+    "bytes": 23876,
+    "sha256": "e22a4872b9f0ddd4b3afd4cefbddca5ee67cdbaab89daa36cc8b73334a732d06"
+  },
+  "/home/ubuntu/work/desub_check/joined/redispatch_2023_raw.csv": {
+    "bytes": 2834709,
+    "sha256": "dc9b8a9ad5d37b77c0a85683ac3c6b79600fa351eced5d9eb872cb318f2512af"
+  },
+  "/home/ubuntu/work/desub_check/smard_price_2023.csv": {
+    "bytes": 282694,
+    "sha256": "95a79abaa0457cfa9976289e324fca1900fae9bd320db191526266ac114b135f"
+  },
+  "/home/ubuntu/repos/gridfee-signal-private/data/networks/desub/branches.csv": {
+    "bytes": 67098,
+    "sha256": "9b46f64249a3a772a07df5b77cf6621ba873ca404c3addbcecf351a139092e71"
+  }
+}

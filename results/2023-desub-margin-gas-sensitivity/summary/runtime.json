@@ -1,0 +1,54 @@
+{
+  "baseline": {
+    "pieces": 1,
+    "wall_seconds": 69.95166945457458,
+    "sum_piece_seconds": 69.95166945457458,
+    "median_piece_seconds": 69.95166945457458,
+    "maximum_rss_gib": 6.629467010498047,
+    "pieces_with_failed_observational_checks": 1,
+    "observational_failures": [
+      "net export per neighbour (FR), net export per neighbour (SE4)"
+    ]
+  },
+  "margin": {
+    "pieces": 30,
+    "wall_seconds": 724.5738141536713,
+    "sum_piece_seconds": 2160.8523495197296,
+    "median_piece_seconds": 71.79543244838715,
+    "maximum_rss_gib": 6.666530609130859,
+    "pieces_with_failed_observational_checks": 28,
+    "observational_failures": [
+      "net export per neighbour (DK2)",
+      "net export per neighbour (DK2), net export per neighbour (SE4)",
+      "net export per neighbour (SE4)"
+    ]
+  },
+  "gas": {
+    "pieces": 30,
+    "wall_seconds": 830.6396400928497,
+    "sum_piece_seconds": 2459.1260521411896,
+    "median_piece_seconds": 82.01900815963745,
+    "maximum_rss_gib": 6.778755187988281,
+    "pieces_with_failed_observational_checks": 30,
+    "observational_failures": [
+      "net export per neighbour (DK2), net export per neighbour (FR), net export per neighbour (SE4)",
+      "net export per neighbour (DK2), net export per neighbour (SE4)",
+      "net export per neighbour (FR), net export per neighbour (SE4)",
+      "net export per neighbour (SE4)"
+    ]
+  },
+  "both": {
+    "pieces": 30,
+    "wall_seconds": 808.2481243610382,
+    "sum_piece_seconds": 2369.784471511841,
+    "median_piece_seconds": 79.17707324028015,
+    "maximum_rss_gib": 6.753082275390625,
+    "pieces_with_failed_observational_checks": 29,
+    "observational_failures": [
+      "net export per neighbour (DK2)",
+      "net export per neighbour (DK2), net export per neighbour (SE4)",
+      "net export per neighbour (SE4)"
+    ]
+  },
+  "campaign_wall_seconds": 2339.1383271217346
+}
