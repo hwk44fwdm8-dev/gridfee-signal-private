@@ -461,6 +461,10 @@ and `--generation-costs`) replaces the one cost per fuel:
 - **Observed bounds** (`--plant-window day` or `week`, Europe/Berlin): per fuel, the
   highest national output of the day is the available capacity and the lowest output
   of the day runs at no cost. Both are split over zones by `generation_shares.csv`.
+  With `--plant-window year` the capacity is the highest output of the year and
+  stays zero outside the period in which the fuel produced anything. The substation
+  grid is run this way: with the daily bound no plant is left to start behind a full
+  line, and load is cut instead.
 - **Balance of the observations:** in each hour, SMARD load plus physical net export
   minus national generation is spread over the zones by their share of demand, as a
   supply at no cost (generator `balance:<zone>`) where it is positive and as demand
