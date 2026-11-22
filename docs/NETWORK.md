@@ -236,6 +236,17 @@ boundary zone (`FR/Amprion@220`), with the part of the observed flow that the ca
 of its lines is of the border's (ASSUMPTION: the flow per line is not observed). It
 needs the `voltage_kv` column that `derive_desub_network.py` writes to `lines.csv`.
 
+The 110 kV grid is not part of the network. `distribution_paths.csv` lists the paths
+through it that the transmission grid relies on, and
+`scripts/add_distribution_paths.py --network <dir>` adds them to `lines.csv`. There is
+one: Baltic Cable (600 MW) lands at Herrenwyk and reaches the rest of the grid from
+Siems over one 220 kV cable to Lübeck (about 350 MW) and four 110 kV systems of more
+than 100 MW each (Bundesnetzagentur, quoted in Schleswig-Holsteinischer Landtag,
+Umdruck 19/5690). Without the 110 kV systems the cable's observed flow does not fit
+through the Siems transformer and the 220 kV cable. ASSUMPTIONS: 100 MW per system,
+the path starts at Siems' 380 kV bus, it carries the 0.7 margin, and it shares a flow
+with the transformer and the cable in proportion to their limits.
+
 | | Count |
 | --- | --- |
 | Substations (`substations.csv`, kind `substation`) | 373 |
