@@ -1,0 +1,13 @@
+item,window,hours_before_served,hours_after_served,hours_both_served,before_twh,after_twh
+conventional raised,01,262,261,261,1.21994176,1.28613236
+conventional lowered,01,262,261,261,0.76038033,0.85541827
+renewable curtailment,01,262,261,261,0.44542220,0.37778814
+import cuts,01,262,261,261,0.01298447,0.04313660
+conventional raised,04,284,284,284,1.04855779,1.09616104
+conventional lowered,04,284,284,284,0.77562117,0.83978300
+renewable curtailment,04,284,284,284,0.25209841,0.18821620
+import cuts,04,284,284,284,0.02030446,0.06456965
+conventional raised,07,290,290,290,0.71083532,0.77618871
+conventional lowered,07,290,290,290,0.39202648,0.46929664
+renewable curtailment,07,290,290,290,0.27871723,0.18828455
+import cuts,07,290,290,290,0.04003488,0.11829317

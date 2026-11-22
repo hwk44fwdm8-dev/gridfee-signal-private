@@ -1,0 +1,45 @@
+check,item,observed,modelled,unit,deviation,tolerance,status
+wind north share,north = 50Hertz + TenneT,0.7773024561774989,0.76401408194427,share,0.017095500120476264,0.1,pass
+net export per neighbour,AT,0.25499412000000005,0.2549941200000007,TWh,2.040461667398577e-15,0.1,pass
+net export per neighbour,BE,0.08340359,0.08340455,TWh,5.664958425943214e-06,0.1,pass
+net export per neighbour,CH,0.29632904000000004,0.29632903999999793,TWh,6.220012818583287e-15,0.1,pass
+net export per neighbour,CZ,-0.078012,-0.07620134987782684,TWh,0.005033946426272658,0.1,pass
+net export per neighbour,DK1,-0.13531225,-0.13531225,TWh,0.0,0.1,pass
+net export per neighbour,DK2,-0.17070875,-0.136892,TWh,0.17086264369921345,0.1,fail
+net export per neighbour,FR,0.19433081,0.19356400999999998,TWh,0.0018993072408116675,0.1,pass
+net export per neighbour,LU,0.06805772,0.06805772,TWh,0.0,0.1,pass
+net export per neighbour,NL,0.05473350000000001,0.05233665,TWh,0.007093341010523168,0.1,pass
+net export per neighbour,NO2,-0.11389825,-0.11375375,TWh,0.0004679294284703484,0.1,pass
+net export per neighbour,PL,0.264541,0.264541,TWh,0.0,0.1,pass
+net export per neighbour,SE4,-0.126667,-0.105016767177193,TWh,0.15029978286814033,0.1,fail
+net export per TSO zone and neighbour,50Hertz - CZ,0.139721,0.139721,TWh,0.0,,info
+net export per TSO zone and neighbour,50Hertz - DK2,-0.17070875,-0.136892,TWh,0.03381675,,info
+net export per TSO zone and neighbour,50Hertz - PL,0.264541,0.264541,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - AT,0.16454786999999998,,TWh,,,info
+net export per TSO zone and neighbour,Amprion - BE,0.08340359,0.08340455,TWh,9.599999999918508e-07,,info
+net export per TSO zone and neighbour,Amprion - CH,0.08406179,,TWh,,,info
+net export per TSO zone and neighbour,Amprion - FR,0.15814281,0.15814281,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - LU,0.06805772,0.06805772,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - NL,0.006927750000000008,0.006927750000000008,TWh,0.0,,info
+net export per TSO zone and neighbour,TenneT - AT,0.007123,0.2710171859945422,TWh,0.26389418599454223,,info
+net export per TSO zone and neighbour,TenneT - CZ,-0.217733,-0.21592234987782685,TWh,0.0018106501221731596,,info
+net export per TSO zone and neighbour,TenneT - DK1,-0.13531225,-0.13531225,TWh,0.0,,info
+net export per TSO zone and neighbour,TenneT - NL,0.04780575,0.0454089,TWh,0.0023968499999999985,,info
+net export per TSO zone and neighbour,TenneT - NO2,-0.11389825,-0.11375375,TWh,0.0001445,,info
+net export per TSO zone and neighbour,TenneT - SE4,-0.126667,-0.105016767177193,TWh,0.021650232822807012,,info
+net export per TSO zone and neighbour,TransnetBW - AT,0.08332325,-0.016023065994541532,TWh,0.09934631599454154,,info
+net export per TSO zone and neighbour,TransnetBW - CH,0.21226725,0.29632903999999793,TWh,0.08406178999999794,,info
+net export per TSO zone and neighbour,TransnetBW - FR,0.036188,0.0354212,TWh,0.0007668000000000029,,info
+generation other than wind and solar,Germany,8.752785,9.024367738282034,TWh,0.03102815141489642,,info
+biomass generated,Germany,1.32400875,1.3155310758360619,TWh,0.006403034846966105,,info
+gas generated,Germany,1.434417,1.6352460748651196,TWh,0.14000745589679955,,info
+hard_coal generated,Germany,1.2075645,0.7265022253903266,TWh,0.39837397887207965,,info
+hydro generated,Germany,0.39117325,0.3886332962435635,TWh,0.006493168324870049,,info
+lignite generated,Germany,2.6158065,3.1469995229948964,TWh,0.2030704576179073,,info
+nuclear generated,Germany,0.79659775,0.8287476762101087,TWh,0.04035904722315457,,info
+other_conventional generated,Germany,0.54579125,0.545284466978955,TWh,0.0009285290320152942,,info
+other_renewable generated,Germany,0.04277825,0.04277564976300125,TWh,6.0784090016475135e-05,,info
+pumped_storage generated,Germany,0.39464775,0.39464775,TWh,0.0,,info
+wind_onshore fed in,Germany,3.324177,3.2078856127616113,TWh,0.03498351238167789,,info
+wind_offshore fed in,Germany,0.7562135,0.6415150846357976,TWh,0.15167464659676447,,info
+solar fed in,Germany,2.2508655,2.2311570595114465,TWh,0.008755938766022939,,info

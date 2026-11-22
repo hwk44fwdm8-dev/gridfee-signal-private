@@ -1,0 +1,49 @@
+check,item,observed,modelled,unit,deviation,tolerance,status
+wind north share,north = 50Hertz + TenneT,0.7773024561774989,0.7673735816159263,share,0.012773502106759548,0.1,pass
+net export per neighbour,AT,0.25499412000000005,0.2549941199999977,TWh,7.008542248890764e-15,0.1,pass
+net export per neighbour,BE,0.08340359,0.08340455,TWh,5.664958425943214e-06,0.1,pass
+net export per neighbour,CH,0.29632904000000004,0.29632903999999977,TWh,8.638906692476788e-16,0.1,pass
+net export per neighbour,CZ,-0.078012,-0.07620134987782684,TWh,0.005033946426272658,0.1,pass
+net export per neighbour,DK1,-0.13531225,-0.13009191519655633,TWh,0.019174765876041173,0.1,pass
+net export per neighbour,DK2,-0.17070875,-0.12842976576988666,TWh,0.2136189615641515,0.1,fail
+net export per neighbour,FR,0.19433081,0.19356400999999998,TWh,0.0018993072408116675,0.1,pass
+net export per neighbour,LU,0.06805772,0.06805772,TWh,0.0,0.1,pass
+net export per neighbour,NL,0.05473350000000001,0.05667196540038638,TWh,0.005736777905184207,0.1,pass
+net export per neighbour,NO2,-0.11389825,-0.11078793069670889,TWh,0.010072041065393082,0.1,pass
+net export per neighbour,PL,0.264541,0.264541,TWh,0.0,0.1,pass
+net export per neighbour,SE4,-0.126667,-0.08091393983256398,TWh,0.3176259149266283,0.1,fail
+net export per TSO zone and neighbour,50Hertz - CZ,0.139721,0.139721,TWh,0.0,,info
+net export per TSO zone and neighbour,50Hertz - DK2,-0.17070875,-0.12842976576988666,TWh,0.042278984230113344,,info
+net export per TSO zone and neighbour,50Hertz - PL,0.264541,0.264541,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - AT,0.16454786999999998,,TWh,,,info
+net export per TSO zone and neighbour,Amprion - BE,0.08340359,0.08340455,TWh,9.599999999918508e-07,,info
+net export per TSO zone and neighbour,Amprion - CH,0.08406179,,TWh,,,info
+net export per TSO zone and neighbour,Amprion - FR,0.15814281,0.15814281,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - LU,0.06805772,0.06805772,TWh,0.0,,info
+net export per TSO zone and neighbour,Amprion - NL,0.006927750000000008,0.006927750000000008,TWh,0.0,,info
+net export per TSO zone and neighbour,TenneT - AT,0.007123,0.26902289943081475,TWh,0.26189989943081476,,info
+net export per TSO zone and neighbour,TenneT - CZ,-0.217733,-0.21592234987782685,TWh,0.0018106501221731596,,info
+net export per TSO zone and neighbour,TenneT - DK1,-0.13531225,-0.13009191519655633,TWh,0.005220334803443679,,info
+net export per TSO zone and neighbour,TenneT - NL,0.04780575,0.0497442154003864,TWh,0.001938465400386398,,info
+net export per TSO zone and neighbour,TenneT - NO2,-0.11389825,-0.11078793069670889,TWh,0.003110319303291108,,info
+net export per TSO zone and neighbour,TenneT - SE4,-0.126667,-0.08091393983256398,TWh,0.04575306016743602,,info
+net export per TSO zone and neighbour,TransnetBW - AT,0.08332325,-0.014028779430817062,TWh,0.09735202943081706,,info
+net export per TSO zone and neighbour,TransnetBW - CH,0.21226725,0.29632903999999977,TWh,0.08406178999999975,,info
+net export per TSO zone and neighbour,TransnetBW - FR,0.036188,0.0354212,TWh,0.0007668000000000029,,info
+generation other than wind and solar,Germany,8.752785,9.012782787033307,TWh,0.029704578260897337,,info
+biomass generated,Germany,1.32400875,1.3199409609977062,TWh,0.00307232788476188,,info
+gas generated,Germany,1.434417,1.6357044264885632,TWh,0.1403269945131459,,info
+hard_coal generated,Germany,1.2075645,0.7405981928693434,TWh,0.3867009233301051,,info
+hydro generated,Germany,0.39117325,0.38973123649430147,TWh,0.003686380665596461,,info
+lignite generated,Germany,2.6158065,3.127420668981947,TWh,0.19558563256951422,,info
+nuclear generated,Germany,0.79659775,0.8262009984609846,TWh,0.03716210403680472,,info
+other_conventional generated,Germany,0.54579125,0.5360172100601279,TWh,0.01790801875235652,,info
+other_renewable generated,Germany,0.04277825,0.04277793575112525,TWh,7.345996499492432e-06,,info
+pumped_storage generated,Germany,0.39464775,0.3943911569292101,TWh,0.0006501825255303764,,info
+wind_onshore fed in,Germany,3.324177,3.2436256253385842,TWh,0.024231975211132205,,info
+wind_offshore fed in,Germany,0.7562135,0.6614139835612235,TWh,0.1253607829518734,,info
+solar fed in,Germany,2.2508655,2.23524806797377,TWh,0.00693841192475952,,info
+redispatch volume,conventional raised,10.87648,1.096161037784776,TWh,,,info
+redispatch volume,conventional lowered,2.97231,0.8397830018094575,TWh,,,info
+redispatch volume,renewable curtailment,10.47942,0.18821620461363797,TWh,,,info
+redispatch volume,import cuts,,0.06456965367779584,TWh,,,info
