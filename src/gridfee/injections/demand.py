@@ -330,6 +330,80 @@ def place_on_substations(
         site = local.merge(sites.assign(site=range(len(sites))), on=["lat", "lon"])
         sharing = site.groupby("site")["site"].transform("size").to_numpy()
         placed.loc[site["substation_id"]] = at_site.loc[site["site"]].to_numpy() / sharing[:, None]
+    return _placed_table(placed, substations, columns)
+
+
+def feed_points(nodes: pd.DataFrame, lines: pd.DataFrame, feeders: pd.DataFrame) -> pd.DataFrame:
+    """Where each node of a 110 kV grid reaches the transmission grid.
+
+    ``nodes`` (``node``, ``lat``, ``lon``) are the 110 kV nodes that carry load, ``lines``
+    (``node0``, ``node1``, ``x``) the 110 kV lines with their reactance, ``feeders``
+    (``node``, ``lat``, ``lon``) the 110 kV side of every transformer to 220 or 380 kV
+    with the position of its other side. A node feeds from the transformer it reaches
+    with the least reactance; nodes that reach none are left out. Returns ``nodes`` with
+    ``feed_lat`` and ``feed_lon``.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+
+    if (lines["x"] <= 0).any():
+        raise DemandError("a 110 kV line has no reactance")
+    known = pd.Index(pd.unique(pd.concat([lines["node0"], lines["node1"], feeders["node"]])))
+    ends = lines.assign(a=lines[["node0", "node1"]].min(axis=1), b=lines[["node0", "node1"]].max(1))
+    ends = ends.groupby(["a", "b"], as_index=False)["x"].min()  # parallel lines: the shortest
+    graph = coo_matrix(
+        (ends["x"], (known.get_indexer(ends["a"]), known.get_indexer(ends["b"]))),
+        shape=(len(known), len(known)),
+    )
+    at = feeders.drop_duplicates("node").set_index("node")
+    _, _, source = dijkstra(
+        graph,
+        directed=False,
+        indices=known.get_indexer(at.index),
+        min_only=True,
+        return_predecessors=True,
+    )
+    reached = pd.Series(source, index=known).reindex(nodes["node"])
+    fed = nodes[(reached >= 0).to_numpy()]
+    feeder = at.loc[known[reached[reached >= 0].astype(int)]]
+    return fed.assign(feed_lat=feeder["lat"].to_numpy(), feed_lon=feeder["lon"].to_numpy())
+
+
+def place_through_grid(
+    cells: pd.DataFrame,
+    substations: pd.DataFrame,
+    nodes: pd.DataFrame,
+    columns: Sequence[str] = SECTORS,
+) -> pd.DataFrame:
+    """Annual MWh per sector and substation, each cell by the 110 kV grid above it.
+
+    A cell goes to the nearest of ``nodes`` (``feed_points``) and with it to the
+    substation nearest to where that node reaches the transmission grid; substations at
+    one position share equally. A substation no node feeds from gets nothing: the
+    nearest substation to a town need not be the one that supplies it. The table is
+    that of ``place_on_substations``.
+    """
+    sites = substations[["lat", "lon"]].drop_duplicates()
+    feeds = nodes[["feed_lat", "feed_lon"]].set_axis(["lat", "lon"], axis=1)
+    site_of_node = _nearest(feeds, sites)
+    node_of_cell = np.concatenate(
+        [_nearest(cells.iloc[i : i + 2000], nodes) for i in range(0, len(cells), 2000)]
+    )
+    at_site = cells[list(columns)].groupby(site_of_node[node_of_cell]).sum()
+    at_site = at_site.reindex(range(len(sites)), fill_value=0.0)
+    site = substations.merge(sites.assign(site=range(len(sites))), on=["lat", "lon"])
+    sharing = site.groupby("site")["site"].transform("size").to_numpy()
+    placed = pd.DataFrame(
+        at_site.loc[site["site"]].to_numpy() / sharing[:, None],
+        index=pd.Index(site["substation_id"]),
+        columns=list(columns),
+    ).reindex(substations["substation_id"])
+    return _placed_table(placed, substations, columns)
+
+
+def _placed_table(
+    placed: pd.DataFrame, substations: pd.DataFrame, columns: Sequence[str]
+) -> pd.DataFrame:
     total = placed[SECTORS].sum(axis=1)
     return pd.DataFrame(
         {

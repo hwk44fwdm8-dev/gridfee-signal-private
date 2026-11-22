@@ -16,10 +16,12 @@ from gridfee.injections.demand import (
     SHIFT_OF_BRANCH,
     DemandError,
     day_classes,
+    feed_points,
     household_dynamisation,
     load_profile_tables,
     move_to_sites,
     place_on_substations,
+    place_through_grid,
     profile_tables_from_year,
     public_holidays,
     read_sector_demand,
@@ -265,10 +267,50 @@ def test_shipped_sector_demand_covers_every_substation() -> None:
     )
     # Chemicals and metals run around the clock: more than half of industry's grid draw.
     assert 0.5 < placed[CONTINUOUS].sum() / placed["industry"].sum() < 0.6
-    population = pd.read_csv(DESUB / "load_shares.csv", comment="#").set_index("substation_id")
-    households = placed.set_index("substation_id")["households"]
-    per_head = households / population["population"].reindex(households.index)
-    assert per_head[population["population"] > 50_000].between(1.2, 2.0).all()
+    # Substations that no 110 kV node of eGon's grid feeds from carry no demand.
+    assert 60 <= (placed["load_share"] == 0).sum() <= 75
+
+
+def test_a_node_feeds_from_the_transformer_it_reaches_with_the_least_reactance() -> None:
+    nodes = pd.DataFrame({"node": [1, 2, 3, 9], "lat": [50.0] * 4, "lon": [8.0, 8.1, 8.2, 9.0]})
+    lines = pd.DataFrame({"node0": [1, 2, 2, 3], "node1": [2, 3, 3, 4], "x": [1.0, 5.0, 9.0, 1.0]})
+    feeders = pd.DataFrame({"node": [1, 4], "lat": [50.0, 51.0], "lon": [8.0, 8.3]})
+    fed = feed_points(nodes, lines, feeders).set_index("node")
+    # Node 2 is 1 ohm from the transformer at node 1 and 6 from the one at node 4; node 9
+    # has no line and is left out.
+    assert list(fed.index) == [1, 2, 3]
+    assert list(fed["feed_lat"]) == [50.0, 50.0, 51.0]
+    with pytest.raises(DemandError, match="reactance"):
+        feed_points(nodes, lines.assign(x=0.0), feeders)
+
+
+def test_cells_follow_their_110kv_node_not_the_nearest_substation() -> None:
+    cells = pd.DataFrame(
+        {
+            "lon": [8.0, 8.19],
+            "lat": [50.0, 50.0],
+            "households": [1.0, 2.0],
+            "cts": [0.0, 4.0],
+            "industry": [10.0, 0.0],
+        }
+    )
+    substations = pd.DataFrame(
+        {
+            "substation_id": ["near", "far_a", "far_b"],
+            "tso": ["T"] * 3,
+            "nuts2": ["DE71"] * 3,
+            "lat": [50.0, 51.0, 51.0],
+            "lon": [8.2, 8.3, 8.3],
+        }
+    )
+    nodes = pd.DataFrame(
+        {"node": [1, 3], "lat": [50.0, 50.0], "lon": [8.0, 8.2], "feed_lat": 51.0, "feed_lon": 8.3}
+    )
+    placed = place_through_grid(cells, substations, nodes).set_index("substation_id")
+    assert list(placed.loc["near", SECTORS]) == [0.0, 0.0, 0.0]
+    assert list(placed.loc["far_a", SECTORS]) == [1.5, 2.0, 5.0]
+    assert list(placed.loc["far_b", SECTORS]) == [1.5, 2.0, 5.0]
+    assert placed["load_share"].sum() == pytest.approx(1.0)
 
 
 def test_listed_plants_take_their_use_out_of_their_district_and_branch() -> None:

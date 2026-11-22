@@ -26,8 +26,10 @@ from gridfee.injections.demand import (
     INDUSTRY_COLUMNS,
     SECTORS,
     SHIFT_OF_BRANCH,
+    feed_points,
     move_to_sites,
     place_on_substations,
+    place_through_grid,
     profile_tables_from_year,
     spread_over_cells,
 )
@@ -55,6 +57,15 @@ SECTOR_OF_ID = {1: "households", 2: "industry", 3: "cts"}
 # sEEnergies "D5.1 Industry Dataset With Demand Data": 343 German plants of energy-intensive
 # industry with their electricity use. Its sectors as WZ 2008 divisions.
 SITES = "https://opendata.arcgis.com/datasets/5e36c0af918040ed936b4e4c101f611d_0.csv"
+# eGon2035's grid model (eTraGo input) on the Open Energy Platform: its 110 kV grid says
+# which transmission substation a place is supplied from.
+OEP = "https://openenergyplatform.org/api/v0/tables/{table}/rows/?where=scn_name=eGon2035"
+OEP_TABLES = {
+    "bus": "edut_00_056",
+    "line": "edut_00_063",
+    "load": "edut_00_067",
+    "transformer": "edut_00_074",
+}
 BRANCH_OF_SITE = {
     "Paper and printing": 17,
     "Refineries": 19,
@@ -129,6 +140,55 @@ def industrial_sites(source: str, towns: gpd.GeoDataFrame) -> pd.DataFrame:
     if region.isna().any():
         raise SystemExit("an industrial site lies in a municipality without a NUTS2 region")
     return sites.assign(district=ags.str[:5], nuts2=region)
+
+
+def grid_110kv(source: str) -> pd.DataFrame:
+    """The 110 kV load nodes of eGon2035 in Germany and where each reaches 220/380 kV.
+
+    ``source`` is a URL or path with ``{table}`` for the four tables; downloads are kept
+    in data/cache (the platform states no licence for them: nothing of it is committed
+    but the totals per substation).
+    """
+
+    def table(name: str) -> pd.DataFrame:
+        cache = ROOT / "data" / "cache" / f"egon2035_{name}.json"
+        if not source.startswith(("http://", "https://")):
+            return pd.DataFrame(json.loads(fetch(source.format(table=name))))
+        if not cache.exists():
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(fetch(source.format(table=OEP_TABLES[name])))
+        return pd.DataFrame(json.loads(cache.read_bytes()))
+
+    def ac(frame: pd.DataFrame) -> pd.DataFrame:
+        return frame[(frame["scn_name"] == "eGon2035") & (frame["carrier"] == "AC")]
+
+    bus = ac(table("bus")).set_index("bus_id")
+    kv, lat, lon = bus["v_nom"], bus["y"], bus["x"]
+    lines = table("line")
+    lines = lines[(lines["scn_name"] == "eGon2035") & (lines["v_nom"] == 110)]
+    lines = pd.DataFrame(
+        {"node0": lines["bus0"], "node1": lines["bus1"], "x": lines["x"].astype(float)}
+    )
+    units = table("transformer")
+    units = units[(units["scn_name"] == "eGon2035") & (units["bus0"].map(kv) == 110)]
+    feeders = pd.DataFrame(
+        {
+            "node": units["bus0"].to_numpy(),
+            "lat": units["bus1"].map(lat).to_numpy(),
+            "lon": units["bus1"].map(lon).to_numpy(),
+        }
+    )
+    loaded = ac(table("load"))["bus"].unique()
+    loaded = [b for b in loaded if b in bus.index and bus.at[b, "country"] == "DE"]
+    nodes = pd.DataFrame(
+        {"node": loaded, "lat": lat[loaded].to_numpy(), "lon": lon[loaded].to_numpy()}
+    )
+    fed = feed_points(nodes, lines, feeders)
+    print(
+        f"110 kV grid: {len(fed)} of {len(nodes)} load nodes reach "
+        f"one of {len(feeders)} transformers"
+    )
+    return fed
 
 
 def site_cells(sites: pd.DataFrame) -> pd.DataFrame:
@@ -235,6 +295,12 @@ def main() -> None:
         "--branches", default=BRANCHES, help="URL or path of industry per district and branch."
     )
     parser.add_argument("--sites", default=SITES, help="URL or path of the industrial sites.")
+    parser.add_argument(
+        "--grid-110kv",
+        default=OEP,
+        help="URL or path ({table}) of eGon2035's bus, line, load and transformer tables; "
+        "'none' gives every cell to the nearest substation of its NUTS2 region instead.",
+    )
     parser.add_argument("--h0", default=TEMPORAL.format(id=23, year=PROFILE_YEAR))
     parser.add_argument("--g0", default=TEMPORAL.format(id=22, year=PROFILE_YEAR))
     parser.add_argument("--substations", type=Path, default=DESUB / "substations.csv")
@@ -262,7 +328,13 @@ def main() -> None:
     print((levels[SECTORS] / 1e6).round(2).to_string())
 
     listed = pd.read_csv(args.substations, comment="#")
-    placed = place_on_substations(spread, listed[listed["kind"] == "substation"], COLUMNS)
+    substations = listed[listed["kind"] == "substation"]
+    spread = spread[spread[SECTORS].sum(axis=1) > 0]
+    if args.grid_110kv == "none":
+        placed = place_on_substations(spread, substations, COLUMNS)
+    else:
+        placed = place_through_grid(spread, substations, grid_110kv(args.grid_110kv), COLUMNS)
+    print(f"{(placed['load_share'] > 0).sum()} of {len(placed)} substations carry demand")
     placed[INDUSTRY_COLUMNS] = placed[INDUSTRY_COLUMNS].round(0)
     placed["industry"] = placed[INDUSTRY_COLUMNS].sum(axis=1)
     placed[SECTORS] = placed[SECTORS].round(0)
@@ -293,6 +365,16 @@ def main() -> None:
             "chemicals, non-metallic minerals and metals: per district and branch the",
             "plants' own use, at most the whole branch.",
             "ASSUMPTION: inside a municipality all other use follows population.",
+            *(
+                []
+                if args.grid_110kv == "none"
+                else [
+                    "ASSUMPTION: a place is supplied by the substation its 110 kV node reaches",
+                    "with the least reactance in the grid model of eGon2035 (Open Energy",
+                    "Platform, eTraGo input; no eGon data is included); substations that",
+                    "no 110 kV node feeds from carry no demand.",
+                ]
+            ),
             "ASSUMPTION: the municipal table's sector 2 is industry and 3 commerce (its",
             "metadata says the reverse; 2 equals the industry table district by district).",
             f"Per cent of the use placed by municipality, district, state: {by_level}",
