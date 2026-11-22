@@ -1,0 +1,13 @@
+pst_eic,name,line_id,basis
+11TD2T000000035V,Diele T441,11TD2L0000000471,Comment names Conneforde-Diele rot; use i_fixed when i_max absent
+11TD2T000000036T,Diele T442,11TD2L000000049Y,Comment names Conneforde-Diele weiss; use i_fixed when i_max absent
+19T0000000063830,Mikulowa PF1,10T-DE-PL-00001D,Comment names this tie-line; parallel with PF2
+19T000000006384Z,Mikulowa PF2,10T-DE-PL-00001D,Comment names this tie-line; parallel with PF1
+19T000000006385X,Mikulowa PF3,10T-DE-PL-00002B,Comment names this tie-line; parallel with PF4
+19T000000006386V,Mikulowa PF4,10T-DE-PL-00002B,Comment names this tie-line; parallel with PF3
+27T-HRD4T451---Y,Hradec 1,10T-CZ-DE-00002U,Comment names this tie-line; parallel with Hradec 2; use i_fixed when i_max absent
+27T-HRD4T452---T,Hradec 2,10T-CZ-DE-00002U,Comment names this tie-line; parallel with Hradec 1; use i_fixed when i_max absent
+27T-HRD4T453---O,Hradec 3,10T-CZ-DE-00003S,Comment names this tie-line; parallel with Hradec 4; use i_fixed when i_max absent
+27T-HRD4T454---J,Hradec 4,10T-CZ-DE-00003S,Comment names this tie-line; parallel with Hradec 3; use i_fixed when i_max absent
+49T000000000078O,Meeden W,10T-DE-NL-00002T,Comment names two tie-lines for two identical units; assign one unit per line
+49T000000000077Q,Meeden Z,10T-DE-NL-00001V,Comment names two tie-lines for two identical units; assign one unit per line
