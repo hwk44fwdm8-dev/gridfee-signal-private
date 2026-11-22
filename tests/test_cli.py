@@ -10,6 +10,14 @@ INPUTS = EXAMPLES / "inputs" / "three_zone"
 NETWORK = EXAMPLES / "networks" / "three_zone"
 
 
+def test_backcast_rejects_gas_cap_with_two_run():
+    result = runner.invoke(
+        app, ["backcast", "--year", "2023", "--method", "two-run", "--cap-gas-to-observed"]
+    )
+    assert result.exit_code == 1
+    assert "--cap-gas-to-observed requires --method single" in result.output
+
+
 def _run(tmp_path, *extra: str):
     return runner.invoke(
         app,
