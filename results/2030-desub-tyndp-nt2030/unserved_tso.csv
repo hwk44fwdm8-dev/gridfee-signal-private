@@ -1,0 +1,6 @@
+kind,tso_zone,unserved_MWh,hours_unserved
+boundary,boundary/multiple,24079489.656621784,5532
+internal,50Hertz,1680718.0647777787,4812
+internal,Amprion,9781623.27333835,5496
+internal,TenneT,3035064.751406883,4613
+internal,TransnetBW,8245288.8820045255,5475
