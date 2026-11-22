@@ -353,21 +353,16 @@ python scripts/build_sector_demand.py
   6.4 TWh of chemicals in Ludwigshafen).
 - Everything else follows population inside its municipality: households, commerce and
   the industry no listed plant accounts for (155.6 TWh).
-- **What a substation can supply** limits the nearest-substation rule: a substation's
-  mean load is at most half of the limits of its circuits to other substations
-  (`--circuit-share`, limits after the 0.7 margin, from the network's `lines.csv`;
-  transformers between its own voltage levels do not count). ASSUMPTION: half, which
-  leaves room for the peak over the mean and for flows passing through. A position
-  above it passes cells on to the next substation of the region with room, those
-  first that go the least further. This moves load at about 30 substations, among
-  them Bayer (176 -> 83 MW on average, circuits 166 MW), Regensburg (220 -> 105 MW,
-  circuits 215 MW) and Wuhlheide (400 -> 269 MW). Pirach and Schwelgern stay above
-  the limit: their load is a listed plant, which is not divided.
-- **2023 check of the limit, two 12-day pieces (Jan 13 to 25, Feb 6 to 18).** Unserved
-  load at German substations falls from 3.0 to 1.1 GWh and from 7.4 to 1.5 GWh, its
-  hours from 78 to 32 and from 95 to 21; full elements per hour from 10.2 to 9.4 and
-  from 9.1 to 8.3. Unserved exports at the borders rise from 25.5 to 28.2 GWh and from
-  9.2 to 11.6 GWh (France), so the total is 28.6 -> 29.3 and 16.7 -> 13.0 GWh.
+- **What a substation can supply** can limit the nearest-substation rule
+  (`--circuit-share`, off by default; the shipped file is built without it): a
+  substation's mean load is then at most that share of the limits of its circuits to
+  other substations (after the 0.7 margin, from the network's `lines.csv`;
+  transformers between its own voltage levels do not count). A position above it
+  passes cells on to the next substation of the region with room, those first that go
+  the least further; a listed plant is not divided. Without it Bayer has 176 MW on
+  average against 166 MW of circuits and Regensburg 220 against 215. With a share of
+  0.5 load moves at about 30 substations (Bayer 83 MW, Regensburg 105 MW); the 2023
+  check is in the pull request that added the option.
 - **Check against eGon2035** (electricity load per 110 kV bus, read from the Open Energy
   Platform, not included here: no licence stated there). With its loads given to the
   substations by the same rule, shares per substation correlate at 0.77 with the

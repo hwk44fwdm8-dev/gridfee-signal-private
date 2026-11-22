@@ -265,7 +265,7 @@ def main() -> None:
     parser.add_argument(
         "--circuit-share",
         type=float,
-        default=0.5,
+        default=0.0,
         help="A substation's mean load is at most this share of its circuits' limits; 0: no limit.",
     )
     parser.add_argument(

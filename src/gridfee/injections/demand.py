@@ -328,19 +328,18 @@ def _within_limits(
         full = over[0]
         here = np.flatnonzero((nearest == full) & (mwh > 0))
         further = distance[here] - distance[here][:, [full]]
-        further[:, at_site >= cap] = np.inf
-        to = further.argmin(axis=1)
+        further[:, full] = np.inf
         moved = False
-        for cell in np.argsort(further[np.arange(len(here)), to], kind="stable"):
+        for cell in np.argsort(further.min(axis=1), kind="stable"):
             if at_site[full] <= cap[full]:
                 break
-            if not np.isfinite(further[cell, to[cell]]):
-                break
-            if at_site[to[cell]] + mwh[here[cell]] > cap[to[cell]]:
+            fits = np.where(at_site + mwh[here[cell]] <= cap, further[cell], np.inf)
+            to = int(fits.argmin())
+            if not np.isfinite(fits[to]):
                 continue
-            nearest[here[cell]] = to[cell]
+            nearest[here[cell]] = to
             at_site[full] -= mwh[here[cell]]
-            at_site[to[cell]] += mwh[here[cell]]
+            at_site[to] += mwh[here[cell]]
             moved = True
         if not moved:
             stuck.add(full)
