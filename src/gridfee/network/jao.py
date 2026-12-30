@@ -200,11 +200,13 @@ TRANSFORMER_COLUMNS = (
 )
 
 
-def read_transformers(workbook: str | Path) -> pd.DataFrame:
-    """The ``Transformers`` sheet of the German TSOs, with the substation of each row."""
+def read_transformers(workbook: str | Path, *, german_only: bool = True) -> pd.DataFrame:
+    """The ``Transformers`` sheet, by default only German TSOs, with substations."""
     frame = pd.read_excel(workbook, sheet_name="Transformers", header=None, skiprows=2)
     frame = frame.iloc[:, : len(TRANSFORMER_COLUMNS)].set_axis(TRANSFORMER_COLUMNS, axis=1)
-    frame = frame[frame["eic"].notna() & frame["tso"].isin(GERMAN_TSOS)].copy()
+    frame = frame[frame["eic"].notna()].copy()
+    if german_only:
+        frame = frame[frame["tso"].isin(GERMAN_TSOS)].copy()
     for column in ("name", "eic", "tso"):
         frame[column] = frame[column].astype(str).str.strip()
     numeric = ["i_min", "i_max", "i_fixed", "primary_kv", "secondary_kv", "r", "x"]

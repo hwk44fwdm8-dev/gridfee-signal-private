@@ -19,6 +19,25 @@ Errors name the file and the line number.
 
 ## Susceptance
 
+An optional `max_shift_deg` column in `lines.csv` models a controllable phase shifter
+in series with a line. Blank, absent or zero means a plain line; positive values
+allow a shift within plus/minus that many degrees. Both single-run and two-run grid
+dispatch optimise the shift while limiting the combined flow to `capacity_mw`.
+A small absolute movement cost breaks ties; `pst_shift_deg.csv` reports hourly
+shifts, positive in the line's from-to direction. PTDFs used for fees still treat
+these branches as plain lines, without controllable shifts.
+
+For the substation network, run `scripts/add_phase_shifters.py --workbook FILE.xlsx
+--network DIR` on an external copy of the derived network. Its committed EIC-only
+mapping follows transformer comments; electrical parameters stay outside the repo.
+Parallel mapped units use the narrowest shift range and summed susceptance/current;
+their reactance is added in series to the line, and the lower capacity is retained.
+Current uses Max, falling back to Fixed. Units without taps are skipped. A positive
+existing `max_shift_deg` marks an already configured line, so rerunning is a no-op;
+start with a fresh network to change the mapping or workbook. Vierraden is omitted
+because its comments describe switchable connections, not a definite unit-to-line
+assignment. Meeden assigns one identical unit to each of the two named lines.
+
 In the DC approximation the flow on a line is
 
     flow(from -> to) = susceptance_mw_per_rad * (angle_from - angle_to)
